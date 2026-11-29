@@ -10,7 +10,7 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（33） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,278） | V122 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,291） | V122 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,239） | V21 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,320）、member.html（361）、apps-script/Code.gs | V37 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
@@ -26,7 +26,7 @@
 回歸測試：tests/dirty-gpx.test.js（依函式標記從 index.html 抽出 CORE、vehicleInfo、rideGaps、actGrid–actPick，不依行號）。
 核心模組 CORE（L951–2195）：`var CORE = (function () {…})()`，L2195 為 `module.exports = CORE`。抽出 L948–2195 即可用 Node `require` 測試，不需瀏覽器。
 
-- 軌跡解析：parseTrackText() L1002–1062 → buildTrack() L1065–1079、buildTrackRaw() L1113–1148、cleanElevationByDistance() L1083–1112
+- 軌跡解析：parseTrackText() L1002–1062 → buildTrack() L1065–1079、buildTrackRaw() L1113–1148、cleanElevationByDistance() L1084–1112
 - 參數：DEFAULTS 物件 L1374 起（Tobler 與 DIN 33466 各半、bodyKg 50）
 - 分段：normSections() L1605–1622、secAt() L1623–1626、secTerr() L1603、secHeavy() L1604
 - 速度：tobler() L1635、lightHours() L1638–1646（Pandolf 1977 輕裝換算）、kayPace() L1650–1654（跑步）、runHours() L1656–1675、stepHours() L1686–1730、refSpeeds() L1733–1739、stretchHours() L1741–1754
@@ -34,17 +34,17 @@
 - 勞侖茲：extractLorentzSamples() L1462–1496、normLorentzSamples() L1502–1523、fitLorentz() L1525–1562（Gauss-Newton；樣本 <20 回傳 null）
 - 過去紀錄校準：countHeightJumps() L1885–1896、settleStart() L1900–1920、timeGrid() L1921–2055、matchRoute() L2069–2122、calibrate() L2127–2178
 
-頁面層（L2198–5987）：
+頁面層（L2198–6000）：
 
-- 載入檔案：handleFile() L4983–5018（V118：中途車程變搭車路段）、vehicleInfo() L2569–2617、rideSecs() L2621–2631、readKmz() L4976–4982、applyInputs() L4939–4955
-- 實走紀錄分析：actGrid() L3988–3994、actParts() L3996–4009、actOnRoute() L4010–4018（V121：在路線 80 m 內實際往前走的長度）、actPick() L4019–4037、actWhen() L4038–4041（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4042–4053（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4067–4172、actView() L4174–4238、renderAct() L4258–4280、handleActFile() L4308–4320
-- 單筆校準框：renderCal() L2852–2918、calBrk() L2919–2959（V113：小休、大休改用實走分析單獨讀這筆紀錄；有「只算其中一段」時只算該段）
-- 過去 GPX 擬合（bind() 內）：histAdd() L5560–5587、histBrk() L5596–5602、histTeam() L5620–5628、histDone() L5631–5685
-- 畫面：renderNow() L3093–3125、renderSections() L3214–3271、renderSummary() L3274–3314、walkStats() L2523–2535（V118：距離、爬升只算步行）、renderProfile() L3390–3564、renderTable() L3576–3600
-- 圖卡與匯出：buildPicDoc0() L4348–4694、makePictures() L4710–4723、sharePicture() L4883–4898、buildGpx() L4824–4870
-- 儲存：save() L2313–2324、loadSaved() L2387–2411（localStorage）
-- 事件綁定：bind() L5092–5917（825 行，只讀需要的片段）、init() L5919–5983
-- 分享短連結（L5988–6275）：seal() L6050–6054、unseal() L6055–6059、shortLink() L6090–6107
+- 載入檔案：handleFile() L4986–5021（V118：中途車程變搭車路段）、vehicleInfo() L2570–2618、rideSecs() L2622–2632、readKmz() L4979–4985、applyInputs() L4942–4958
+- 實走紀錄分析：actGrid() L3991–3997、actParts() L3999–4012、actOnRoute() L4013–4021（V121：在路線 80 m 內實際往前走的長度）、actPick() L4022–4040、actWhen() L4041–4044（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4045–4056（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4070–4175、actView() L4177–4241、renderAct() L4261–4283、handleActFile() L4311–4323
+- 單筆校準框：renderCal() L2853–2919、calBrk() L2920–2960（V113：小休、大休改用實走分析單獨讀這筆紀錄；有「只算其中一段」時只算該段）
+- 過去 GPX 擬合（bind() 內）：histAdd() L5563–5590、histBrk() L5599–5605、histTeam() L5623–5631、histDone() L5634–5688
+- 畫面：renderNow() L3094–3128、renderSections() L3217–3274、renderSummary() L3277–3317、walkStats() L2524–2536（V118：距離、爬升只算步行）、renderProfile() L3393–3567、renderTable() L3579–3603
+- 圖卡與匯出：buildPicDoc0() L4351–4697、makePictures() L4713–4726、sharePicture() L4886–4901、buildGpx() L4827–4873
+- 儲存：save() L2314–2325、loadSaved() L2388–2412（localStorage）
+- 事件綁定：bind() L5095–5920（825 行，只讀需要的片段）、init() L5922–5996
+- 分享短連結（L6001–6288）：seal() L6063–6067、unseal() L6068–6072、shortLink() L6103–6120
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
