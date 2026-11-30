@@ -10,7 +10,7 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（33） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,554） | V124 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,554） | V125 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,239） | V21 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,320）、member.html（361）、apps-script/Code.gs | V37 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
@@ -44,7 +44,7 @@
 - 圖卡與匯出：buildPicDoc0() L4376–4722、makePictures() L4738–4751、sharePicture() L4911–4926、buildGpx() L4852–4898
 - 儲存：save() L2338–2349、loadSaved() L2412–2436（localStorage）
 - 事件綁定：bind() L5120–5945（825 行，只讀需要的片段）、init() L6178–6245
-- 3D 地形環繞（V124，L5947–6176）：loadML() L5953（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L5966、topoXY() L5996（點位依時間表高度自行投影，不用 Marker）、topoSides() L6017（重疊標籤以細線拉高或下掛）、topoFit() L6056、topoPlay() L6102、topoBind() L6146、topoAuto() L6170（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6522 附近、home() L6379（以檔案開啟時改用公開網址）
+- 3D 地形環繞（V124，L5947–6176）：loadML() L5953（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L5966（V125：不含整點與每公里點）、topoXY() L5996（點位依時間表高度自行投影，不用 Marker）、topoSides() L6017（重疊標籤以細線拉高或下掛）、topoFit() L6056、topoPlay() L6102、topoBind() L6146、topoAuto() L6170（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6522 附近、home() L6379（以檔案開啟時改用公開網址）
 - 分享短連結（L6258–6551）：seal() L6320–6324、unseal() L6325–6329、shortLink() L6360–6377
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
