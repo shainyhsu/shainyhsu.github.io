@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-11-30，main（步程試算 V127 於 18:44 合併）。總首頁 V10、步程試算 V127（4552600，2026-11-30 18:44，行號以 difflib 由 V126 重算）、路線剖面比較 V21、上山籌碼評估 V37。
+- 索引核對：2026-12-01，main（步程試算 V128 於 21:46 合併）。總首頁 V10、步程試算 V128（feffdb2，2026-12-01 21:46，topoTick 後的行號 +5）、路線剖面比較 V21、上山籌碼評估 V37。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -10,7 +10,7 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（33） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,628） | V127 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,633） | V128 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,239） | V21 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,320）、member.html（361）、apps-script/Code.gs | V37 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
@@ -34,7 +34,7 @@
 - 勞侖茲：extractLorentzSamples() L1487–1521、normLorentzSamples() L1527–1548、fitLorentz() L1550–1587（Gauss-Newton；樣本 <20 回傳 null）
 - 過去紀錄校準：countHeightJumps() L1910–1921、settleStart() L1925–1945、timeGrid() L1946–2080、matchRoute() L2094–2147、calibrate() L2152–2203
 
-頁面層（L2223–6328）：
+頁面層（L2223–6333）：
 
 - 載入檔案：handleFile() L5051–5086（V118：中途車程變搭車路段）、vehicleInfo() L2596–2644、rideSecs() L2648–2658、readKmz() L5044–5050、applyInputs() L5007–5023
 - 實走紀錄分析：actGrid() L4056–4062、actParts() L4064–4077、actOnRoute() L4078–4086（V121：在路線 80 m 內實際往前走的長度）、actPick() L4087–4105、actWhen() L4106–4109（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4110–4121（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4135–4240、actView() L4242–4306、renderAct() L4326–4348、handleActFile() L4376–4388
@@ -43,9 +43,9 @@
 - 畫面：renderNow() L3120–3154、renderSections() L3244–3301、renderSummary() L3304–3344、walkStats() L2550–2562（V118：距離、爬升只算步行）、renderProfile() L3458–3632、renderTable() L3644–3668；renderThumb3d() L3384（V126：規劃頁剖面縮圖下的靜態 3D 縮圖，不載入地圖；點一下到匯出頁播放環繞）
 - 圖卡與匯出：buildPicDoc0() L4416–4762、makePictures() L4778–4791、sharePicture() L4951–4966、buildGpx() L4892–4938
 - 儲存：save() L2339–2350、loadSaved() L2414–2438（localStorage）
-- 事件綁定：bind() L5160–5985（825 行，只讀需要的片段）、init() L6249–6316
-- 3D 地形環繞（V124，L5987–6247）：loadML() L5993（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6006（V125：不含整點與每公里點）、topoXY() L6036（點位依時間表高度自行投影，不用 Marker）、topoSides() L6061（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6122、topoPlay() L6168、topoBind() L6212、topoAuto() L6241（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6595 附近、home() L6450（以檔案開啟時改用公開網址）
-- 分享短連結（L6329–6624）：seal() L6391–6395、unseal() L6396–6400、shortLink() L6431–6448
+- 事件綁定：bind() L5160–5985（825 行，只讀需要的片段）、init() L6254–6321
+- 3D 地形環繞（V124，L5987–6252）：loadML() L5993（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6006（V125：不含整點與每公里點）、topoXY() L6036（點位依時間表高度自行投影，不用 Marker）、topoSides() L6061（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6122、topoPlay() L6172、topoBind() L6217、topoAuto() L6246（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6600 附近、home() L6455（以檔案開啟時改用公開網址）
+- 分享短連結（L6334–6629）：seal() L6396–6400、unseal() L6401–6405、shortLink() L6436–6453
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
