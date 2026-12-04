@@ -1,11 +1,11 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-04 22:46（台灣時間）
+- 最後更新：2026-12-04 23:14（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
 
-- 當前唯一原子任務：分享 PDF，步程試算 V129＋路線剖面比較 V22（2026-12-04，PR #40、#4 待 Shainy 合併）。Shainy 2026-12-04 22:20 逐字：「我要步程試算和路線剖面比較這兩個repo，新增分享pdf，已避免辛苦做的高解析圖，卻因低品質的line，被Line強迫別人只能看到低解析度圖而體驗不佳。」
+- 當前唯一原子任務：分享 PDF，步程試算 V129＋路線剖面比較 V22（2026-12-04 23:12 合併上線，PR #40 ede1720、PR #4 5319fd9；Shainy 23:11 逐字「合併上線」）。Shainy 2026-12-04 22:20 逐字：「我要步程試算和路線剖面比較這兩個repo，新增分享pdf，已避免辛苦做的高解析圖，卻因低品質的line，被Line強迫別人只能看到低解析度圖而體驗不佳。」
 - 完成驗收條件：兩頁各有「分享 PDF」（瀏覽器不能分享 PDF 時顯示「下載 PDF」），和分享／下載圖片放在同一組；一個 PDF 檔含全部 A4 頁，每頁內嵌的 JPG 與下載的 JPG 逐位元組相同，頁面為 A4；圖片按鈕、JPG 檔與計算結果不變；每個 repo 一個分支、一個 PR，Shainy 說合併才合併；Shainy 用手機實際分享到訊息 App，對方打開是 300 dpi 原圖。
 - 前一任務：V122（2026-11-26 19:11 合併上線，PR #27＋#28，Shainy 19:11 逐字「合併」）：刪除 bind() 內 mainBodyKg／pBody 死碼；JSZip 改讀 KMZ／ZIP 時才載入（loadJSZip()，鎖 3.10.1＋SRI）。前一任務：再修正選段（V121，2026-11-26 14:34 合併上線）。Shainy 2026-11-26 14:24 逐字（附第三天計畫 json）：「太奇怪了，第三天本來0490出發，現在變成1002出發，抵達時間也延後到2032」。前一修正（V120，14:16 合併上線）Shainy 13:58 逐字：「8B的第一天和第五天沒問題，但第三天有問題 - 它把第二天的停留全算起點休息了（1337出發）！應該是第三天0400出發。終點也會多算，直到第五天出發為止。」原任務（V119，2026-11-26 13:23 合併上線）Shainy 12:45 逐字：「實走紀錄跨好幾天或分成多段時，自動用和路線對得最好的那一天那一段。」
 - 前一任務驗收條件：Shainy 的第三天計畫 json（新武呂溪營地－嘉明湖往返）選 8B 11/18 那段（03:44 出發、17:14 抵達），不再選 11/19 那段；第一天計畫仍選 11/16 那段（出發 13:58、抵達 18:30）、第五天選 11/20 那段；路線本身就是同一份多日檔時保留整份；單段紀錄、上傳歷史 GPX 行為不變（固定基準 46 筆 0 變動）；每個 repo 一個分支、一個 PR，Shainy 說合併才合併。
@@ -17,7 +17,7 @@
 
 ## 2. 已驗證事實（Verified Facts）
 
-- 分享 PDF（步程試算 V129、路線剖面比較 V22，2026-12-04 開 PR #40、#4，未合併）：jpgSize() 讀 JPEG 的 SOF 取寬高與色版；pdfOfJpgs() 把每頁 JPG 原樣（DCTDecode）寫成 PDF 1.4，頁面 A4（595.28 × 841.89 pt），比 JPG 合計多約 1–2 KB。範例路線（1 頁）與路線剖面比較範例（2 頁），直式、橫式：PDF 內每頁 JPEG 與下載的 JPG 逐位元組相同，qpdf --check 無錯；實走分析圖 PDF 同樣通過；手機模擬（Pixel 7、Web Share 以 stub 代替）分享出 1 個 application/pdf 檔。〔Chromium 實測，非真機〕
+- 分享 PDF（步程試算 V129、路線剖面比較 V22，2026-12-04 23:12 合併上線，PR #40 ede1720、PR #4 5319fd9）：jpgSize() 讀 JPEG 的 SOF 取寬高與色版；pdfOfJpgs() 把每頁 JPG 原樣（DCTDecode）寫成 PDF 1.4，頁面 A4（595.28 × 841.89 pt），比 JPG 合計多約 1–2 KB。範例路線（1 頁）與路線剖面比較範例（2 頁），直式、橫式：PDF 內每頁 JPEG 與下載的 JPG 逐位元組相同，qpdf --check 無錯；實走分析圖 PDF 同樣通過；手機模擬（Pixel 7、Web Share 以 stub 代替）分享出 1 個 application/pdf 檔。〔Chromium 實測，非真機〕
 - 路線剖面比較沒有全域 [hidden]{display:none}，.btn{display:inline-flex} 蓋過 hidden 屬性：沒有 Web Share 的瀏覽器（桌機 Firefox、Linux Chrome）仍顯示「分享圖片」，按了沒反應（V22 之前就如此，V22 未改）。〔Chromium 實測 2026-12-04〕
 - 步程試算現行 V128（2026-12-01 21:46 合併上線，PR #39，feffdb2；Shainy 21:45「合併」）：3D 環繞時每 20 格重讀地圖中心的地面高度（TOPO.ce），換路線後 1.5 秒與 5 秒再對焦，修正換路線或細地形圖磚晚到時點位浮在空中。沙箱 work/topo3d/t13.py（桃山後換聖母山莊）：修前 ce 卡在 338 m、點位離航跡；修後 ce 540 m、點位貼航跡。〔Chromium 實測；手機 Unverified〕
 - 步程試算前一版 V127（2026-11-30 18:44 合併上線，PR #37，4552600；Shainy 18:43「要」）：分享連結載入時，put() 先以 H.hold() 停止本頁寫入（同清空資料的 CLEARED），避免重新載入前畫面上的舊路線被 save() 存回、蓋掉連結的路線（第二條連結顯示第一條路線的原因）；savekit 的 load 計時器在 PUT 後不動。沙箱模擬 Google 表單：修前每輪 8 次錯 3–4 次，修後 16/16 正確。〔Chromium 實測；手機 Unverified〕
@@ -62,5 +62,5 @@
 - 已修改檔案（2026-11-30，11:25 合併上線）：class-hiking-calculator index.html（V126，6,625 行）、README.md、CHANGELOG.md；00 的步程試算行號依 V126 以 difflib 重算。
 - 已修改檔案（2026-11-30，10:15 合併上線）：class-hiking-calculator index.html（V124，6,554 行）、README.md、CHANGELOG.md；00 的步程試算行號依 V124 以 difflib 重算。
 - 已修改檔案（2026-11-26，19:11 合併上線）：class-hiking-calculator index.html（V122）、README.md、CHANGELOG.md；00 的步程試算行號依 V122 重算（6,268 行）。
-- 已修改檔案（2026-12-04，PR 待合併）：class-hiking-calculator index.html（V129：jpgSize()、pdfOfJpgs()、sharePdf() 新增；匯出卡 btnPdf、實走列 btnActPdf；.picbtns 讓圖片與 PDF 按鈕一起換行；EN；說明一行）、README.md、CHANGELOG.md，PR #40；multi-route-profile-comparison index.html（V22：canSharePdf()、jpgSize()、pdfOfJpgs() 新增；btnPdf；.picbtns；EN；說明一段）、README.md（步驟 4）、CHANGELOG.md，PR #4；00 兩頁行號以 acorn 解析函數範圍重算。dirty-gpx 10/10。
-- 下一步唯一動作：Shainy 決定是否合併 PR #40、#4（與本 repo 的 .ai PR 一起）；合併後用手機實際分享 PDF 到訊息 App 確認（確認後拿掉 [Unverified]）。其餘待 Shainy 指定（V121 選段實機確認；跑步 5.7–14 的 6 筆核准與 2026-09-24 判斷）。
+- 已修改檔案（2026-12-04 23:12 合併上線，版本行 23:12）：class-hiking-calculator index.html（V129：jpgSize()、pdfOfJpgs()、sharePdf() 新增；匯出卡 btnPdf、實走列 btnActPdf；.picbtns 讓圖片與 PDF 按鈕一起換行；EN；說明一行）、README.md、CHANGELOG.md，PR #40；multi-route-profile-comparison index.html（V22：canSharePdf()、jpgSize()、pdfOfJpgs() 新增；btnPdf；.picbtns；EN；說明一段）、README.md（步驟 4）、CHANGELOG.md，PR #4；00 兩頁行號以 acorn 解析函數範圍重算。dirty-gpx 10/10。
+- 下一步唯一動作：Shainy 用手機在線上版分享 PDF 到訊息 App，確認對方打開是 300 dpi 原圖（確認後拿掉 [Unverified]）。其餘待 Shainy 指定（V121 選段實機確認；跑步 5.7–14 的 6 筆核准與 2026-09-24 判斷）。
