@@ -2,7 +2,6 @@
 
 Newest first. Each update of the page is one version. Times are Taiwan time (UTC+8).
 
-- V11 | 2026-12-06 06:18 | Opening the home page with ?notrack=1 leaves that browser out of the visitor stats of every tool on this site, and a line on the page says so, with a link to count it again (?notrack=0).
 - V10 | 2026-11-25 09:35 | The light/dark switch now also keeps <meta name="color-scheme"> in step with the theme, as Modern Web Guidance asks; colors and layout unchanged.
 - V9 | 2026-11-17 00:31 | Hiking Time Estimator renamed Hike Time Estimator & Walk Record Analysis in the list, page description, structured data and link-preview image, with a line on loading a walk record
 - V8 | 2026-11-13 09:36 | Added a classic favicon.ico tab icon for older browsers and search tools.

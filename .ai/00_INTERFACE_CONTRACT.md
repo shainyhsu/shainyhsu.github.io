@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-06，umami-events 分支（總首頁 V11、步程試算 V130、路線剖面比較 V23、上山籌碼評估 V38，合併後即為 main）。步程試算、路線剖面比較依插入行位移；上山籌碼評估三個檔案以 acorn 解析函數範圍重算（index.html 原索引差 10 行，一併更正）。上一次核對：2026-12-04（步程試算 V129、路線剖面比較 V22）。
+- 索引核對：2026-12-06 07:08，main（步程試算 PR #42 182ec96、路線剖面比較 PR #6 6bf62ac、上山籌碼評估 PR #15 9610aed 合併；總首頁 PR #20）。版本：總首頁 V10、步程試算 V129、路線剖面比較 V23、上山籌碼評估 V38；Umami 改動依 Shainy 指示不加版本行，V23、V38 只記 LINE 文字修正。三頁函數行號以 acorn 核對（上山籌碼評估 index.html 原索引差 10 行，已更正）。上一次核對：2026-12-04。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -9,10 +9,10 @@
 
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
-| 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V11 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,696） | V130 |
-| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,304） | V23 |
-| Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,324）、member.html（361）、apps-script/Code.gs | V38 |
+| 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,698） | V129 |
+| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,306） | V23 |
+| Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
 
 頁面網址一律為 https://shainyhsu.github.io/<repo>/。
@@ -34,7 +34,7 @@
 - 勞侖茲：extractLorentzSamples() L1489–1523、normLorentzSamples() L1529–1550、fitLorentz() L1552–1589（Gauss-Newton；樣本 <20 回傳 null）
 - 過去紀錄校準：countHeightJumps() L1912–1923、settleStart() L1927–1947、timeGrid() L1948–2082、matchRoute() L2096–2149、calibrate() L2154–2205
 
-頁面層（L2225–6396）：
+頁面層（L2225–6398）：
 
 - 載入檔案：handleFile() L5109–5145（V118：中途車程變搭車路段）、vehicleInfo() L2598–2646、rideSecs() L2650–2660、readKmz() L5102–5108、applyInputs() L5065–5081
 - 實走紀錄分析：actGrid() L4058–4064、actParts() L4066–4079、actOnRoute() L4080–4088（V121：在路線 80 m 內實際往前走的長度）、actPick() L4089–4107、actWhen() L4108–4111（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4112–4123（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4137–4242、actView() L4244–4308、renderAct() L4328–4350、handleActFile() L4378–4391
@@ -43,19 +43,19 @@
 - 畫面：renderNow() L3122–3157、renderSections() L3246–3303、renderSummary() L3306–3346、walkStats() L2552–2564（V118：距離、爬升只算步行）、renderProfile() L3460–3634、renderTable() L3646–3670；renderThumb3d() L3386（V126：規劃頁剖面縮圖下的靜態 3D 縮圖，不載入地圖；點一下到匯出頁播放環繞）
 - 圖卡與匯出：buildPicDoc0() L4419–4765、makePictures() L4781–4794、sharePicture() L4954–4969、buildGpx() L4895–4941、jpgSize() L4971–4980、pdfOfJpgs() L4981–5005、sharePdf() L5006–5025（V129：同樣的 A4 頁面合成一個 PDF，每頁 JPG 原樣放入、不重新壓縮；手機分享、電腦下載）
 - 儲存：save() L2341–2352、loadSaved() L2416–2440（localStorage）
-- 事件綁定：bind() L5221–6048（827 行，只讀需要的片段）、init() L6317–6384
-- 3D 地形環繞（V124，L6050–6315）：loadML() L6056（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6069（V125：不含整點與每公里點）、topoXY() L6099（點位依時間表高度自行投影，不用 Marker）、topoSides() L6124（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6185、topoPlay() L6235、topoBind() L6280、topoAuto() L6309（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6663 附近、home() L6518（以檔案開啟時改用公開網址）
-- 分享短連結（L6397–6693）：seal() L6459–6463、unseal() L6464–6468、shortLink() L6499–6516
+- 事件綁定：bind() L5221–6050（827 行，只讀需要的片段）、init() L6319–6386
+- 3D 地形環繞（V124，L6052–6317）：loadML() L6058（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6071（V125：不含整點與每公里點）、topoXY() L6101（點位依時間表高度自行投影，不用 Marker）、topoSides() L6126（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6187、topoPlay() L6237、topoBind() L6282、topoAuto() L6311（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6664、home() L6520（以檔案開啟時改用公開網址）
+- 分享短連結（L6399–6695）：seal() L6461–6465、unseal() L6466–6470、shortLink() L6501–6518
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
 - 軌跡解析：parseXml() L436–476、readFile() L488–497、loadJSZip() L478–487（讀 KMZ 才載入）
-- DEM 補缺：getTile() L551–569、demAt() L570–576、ensureDtm() L1526–1538
+- DEM 補缺：getTile() L551–569、demAt() L570–576、ensureDtm() L1527–1539
 - 路線資料：newRoute() L618–629、base() L630–677、prof() L693–785
-- A4 圖卡：buildDoc() L805–1297、drawPreview() L1544–1559、setDpi() L1814–1822、makeJpgs() L1827–1839、saveBlob() L1848–1858、canSharePdf() L1864–1870、jpgSize() L1871–1880、pdfOfJpgs() L1881–1905（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2005）
-- 剖面編輯：drawEdit() L1574–1639、edWire() L1712–1801
-- 儲存：saveState() L1911–1914、loadState() L1915–1925
-- 分享短連結（L2036–2290）：與步程試算同構
+- A4 圖卡：buildDoc() L805–1297、drawPreview() L1545–1560、setDpi() L1815–1823、makeJpgs() L1828–1840、saveBlob() L1849–1859、canSharePdf() L1865–1871、jpgSize() L1872–1881、pdfOfJpgs() L1882–1906（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2006）
+- 剖面編輯：drawEdit() L1575–1640、edWire() L1713–1802
+- 儲存：saveState() L1912–1915、loadState() L1916–1926
+- 分享短連結（L2037–2292）：與步程試算同構
 
 ### 3. 上山籌碼評估：Leveraged-Outdoor-Strategy
 
@@ -66,7 +66,7 @@
 ## 三、核心架構與現代網頁原則（MWG 1.0）
 
 - 純前端運算：所有計算在瀏覽器完成，無自架伺服器。對外連線僅：DEM 圖磚（osmhacktw.github.io）、JSZip（cdnjs）、Umami 計數、分享短連結（瀏覽器端加密後存 Google 表單／試算表，金鑰留在網址 # 之後）、籌碼評估隊員填表（Google Apps Script）。
-- Umami 計數（2026-12-06 起，三個戶外工具，共用網站 ID 63c8bf83…，以網址區分工具）：標籤一律 data-domains="shainyhsu.github.io"、data-exclude-search="true"、data-exclude-hash="true"；事件 hike-file、hike-export（as、of）、hike-share（as）、hike-walk、profile-route2、profile-export（as）、leverage-trip、leverage-export（as），只帶固定代號；上山籌碼評估只在領隊頁 index.html，member.html 不載入。瀏覽器 localStorage 有 umami.disabled 就不送（總首頁 ?notrack=1 設定、?notrack=0 移除，同網域所有工具生效）。
+- Umami 計數（2026-12-06 起，三個戶外工具，共用網站 ID 63c8bf83…，以網址區分工具）：標籤一律 data-domains="shainyhsu.github.io"、data-exclude-search="true"、data-exclude-hash="true"；事件 hike-file、hike-export（as、of）、hike-share（as）、hike-walk、hike-fit（as）、profile-file、profile-route2、profile-export（as）、profile-share（as）、leverage-start、leverage-trip、leverage-form、leverage-export（as），只帶固定代號；Umami 改動不寫進 README.md、CHANGELOG.md，也不加版本行；上山籌碼評估只在領隊頁 index.html，member.html 不載入。瀏覽器 localStorage 有 umami.disabled 就不送（總首頁 ?notrack=1 設定、?notrack=0 移除，同網域所有工具生效）。
 - 離線優先：〔目標，未實作〕目前無 Service Worker、無 manifest；狀態存 localStorage，未用 IndexedDB／OPFS。
 - Baseline 目標：Baseline Widely Available（MWG 1.0 預設）。新 UI 優先用 `<dialog>`、CSS Grid／Subgrid；Popover API 2025-01-27 才進入 Newly available、2027-07-27 才進入 Widely，採用時須照 MWG 指南附備援；目前三頁都還沒用到 `<dialog>`／Popover。
 - 外部腳本：一律鎖版本並加 SRI（integrity＋crossorigin="anonymous"＋referrerpolicy="no-referrer"），雜湊須與 npm 套件原檔逐位元一致。2026-11-25 起：步程試算 JSZip（靜態）、路線剖面比較 JSZip（讀 KMZ 才動態載入）、markets Chart.js 4.6.2、file2md 五個函式庫。
