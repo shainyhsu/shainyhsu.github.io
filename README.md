@@ -15,6 +15,8 @@ Each tool is one page in its own repo and runs in your browser.
 
 This repo holds the tool list (`index.html`), the link-preview image (`og.png`), `sitemap.xml`, and `robots.txt`. Search engines may crawl the site. AI training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot and others) are blocked.
 
+Visitor stats: the hiking, profile and leverage pages count visits and a few button uses with Umami. Open https://shainyhsu.github.io/?notrack=1 once in a browser to leave that browser out of the stats for every tool on the site; https://shainyhsu.github.io/?notrack=0 counts it again.
+
 ## License
 
 Copyright (c) 2026 Shainy Hsu. All rights reserved. See [LICENSE](LICENSE).
@@ -23,6 +25,7 @@ Copyright (c) 2026 Shainy Hsu. All rights reserved. See [LICENSE](LICENSE).
 
 Newest first. Times are Taiwan time (UTC+8). Also kept in [CHANGELOG.md](CHANGELOG.md).
 
+- V11 | 2026-12-06 06:18 | Opening the home page with ?notrack=1 leaves that browser out of the visitor stats of every tool on this site, and a line on the page says so, with a link to count it again (?notrack=0).
 - V10 | 2026-11-25 09:35 | The light/dark switch now also keeps <meta name="color-scheme"> in step with the theme, as Modern Web Guidance asks; colors and layout unchanged.
 - V9 | 2026-11-17 00:31 | Hiking Time Estimator renamed Hike Time Estimator & Walk Record Analysis in the list, page description, structured data and link-preview image, with a line on loading a walk record
 - V8 | 2026-11-13 09:36 | Added a classic favicon.ico tab icon for older browsers and search tools.
