@@ -1,11 +1,11 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-05 21:30（台灣時間）
+- 最後更新：2026-12-05 21:43（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
 
-- 當前唯一原子任務：20:31 盤點的三個弱點逐一修正。Shainy 2026-12-05 20:31 逐字：「直接列出這幾repo最大的三個弱點,每個給一個具體修正方法」；20:53 逐字：「逐一排序修正。」(1) 上山籌碼評估完整連結帶出健康資料：查證不成立，撤回，不改；(2) 7 個 repo 沒有自動檢查：加 CI；(3) file2md 的 SheetJS 0.18.5 有 CVE-2023-30533、CVE-2024-22363：換 0.20.3。Shainy 21:24 選 A（從 cdn.sheetjs.com 載，不放進 repo）、21:26 選 1（只有 file2md 加 V20）。
+- 當前唯一原子任務：20:31 盤點的三個弱點逐一修正。Shainy 2026-12-05 20:31 逐字：「直接列出這幾repo最大的三個弱點,每個給一個具體修正方法」；20:53 逐字：「逐一排序修正。」(1) 上山籌碼評估完整連結帶出健康資料：查證不成立，撤回，不改；(2) 7 個 repo 沒有自動檢查：加 CI；(3) file2md 的 SheetJS 0.18.5 有 CVE-2023-30533、CVE-2024-22363：換 0.20.3。Shainy 21:24 選 A（從 cdn.sheetjs.com 載，不放進 repo）、21:26 選 1（只有 file2md 加 V20）。2026-12-05 21:43 合併上線（Shainy 21:36 逐字「合併」）。
 - 完成驗收條件：7 個 repo 各一個分支、一個 PR（總首頁 #19、步程試算 #41、路線剖面比較 #5、上山籌碼評估 #14、markets #4、fuel #4、file2md #4），GitHub 上 CI 通過；file2md 的 SheetJS 0.20.3 在 CI 從 cdn.sheetjs.com 實際載入、SRI 通過，xlsx、xls、合併儲存格測試檔新舊版輸出逐字相同；Shainy 說合併才合併。
 - 前一任務：分享 PDF，步程試算 V129＋路線剖面比較 V22（2026-12-04 23:12 合併上線，PR #40 ede1720、PR #4 5319fd9；Shainy 23:11 逐字「合併上線」）。Shainy 2026-12-04 22:20 逐字：「我要步程試算和路線剖面比較這兩個repo，新增分享pdf，已避免辛苦做的高解析圖，卻因低品質的line，被Line強迫別人只能看到低解析度圖而體驗不佳。」
 - 前一任務驗收條件：兩頁各有「分享 PDF」（瀏覽器不能分享 PDF 時顯示「下載 PDF」），和分享／下載圖片放在同一組；一個 PDF 檔含全部 A4 頁，每頁內嵌的 JPG 與下載的 JPG 逐位元組相同，頁面為 A4；圖片按鈕、JPG 檔與計算結果不變；每個 repo 一個分支、一個 PR，Shainy 說合併才合併；Shainy 用手機實際分享到訊息 App，對方打開是 300 dpi 原圖。
@@ -19,7 +19,7 @@
 
 ## 2. 已驗證事實（Verified Facts）
 
-- 自動檢查 CI（2026-12-05，7 個 PR 待合併）：每個 repo 加相同的 .github/workflows/check.yml、.github/scripts/syntax.mjs、smoke.mjs。開 PR 與推 main 時跑：內嵌 <script>、JSON-LD、.gs 語法編譯（不執行）；tests/*.test.js；Playwright 1.63.0 的 Chromium 開每頁，淺色、深色各一次，按頁面自己的語言與深淺色鈕，出現未攔截錯誤、本機或 CDN 檔案載不到、SRI 不符、畫面出現 undefined／NaN／[object Object] 就失敗。測試時只連頁面本身與 jsDelivr、cdnjs、cdn.sheetjs.com、Google Fonts，Umami、Binance、Apps Script、地圖圖磚、WebSocket 一律擋掉；頁面改用新的 CDN 網域，要先把網域加進 7 個 repo 的 smoke.mjs。Actions 以 commit SHA 鎖版（checkout v7.0.1、setup-node v7.2.0），token 唯讀。〔本機 7/7＋GitHub Actions 7/7；故意放 7 種錯都會失敗〕
+- 自動檢查 CI（2026-12-05 21:43 合併上線）：每個 repo 加相同的 .github/workflows/check.yml、.github/scripts/syntax.mjs、smoke.mjs。開 PR 與推 main 時跑：內嵌 <script>、JSON-LD、.gs 語法編譯（不執行）；tests/*.test.js；Playwright 1.63.0 的 Chromium 開每頁，淺色、深色各一次，按頁面自己的語言與深淺色鈕，出現未攔截錯誤、本機或 CDN 檔案載不到、SRI 不符、畫面出現 undefined／NaN／[object Object] 就失敗。測試時只連頁面本身與 jsDelivr、cdnjs、cdn.sheetjs.com、Google Fonts，Umami、Binance、Apps Script、地圖圖磚、WebSocket 一律擋掉；頁面改用新的 CDN 網域，要先把網域加進 7 個 repo 的 smoke.mjs。Actions 以 commit SHA 鎖版（checkout v7.0.1、setup-node v7.2.0），token 唯讀。〔本機 7/7＋GitHub Actions 7/7；故意放 7 種錯都會失敗〕
 - 上山籌碼評估的分享連結（短連結 #k=、完整連結 #s=）都不含健康資料：packState() 打包前先呼叫 shareCopy()，刪掉 flags、notes、lflags、minor、guardian、guardianRel，只留旗標數 fc（最多 5）。2026-12-05 20:31 曾誤判完整連結會帶出健康資料，已撤回。〔Chromium 實測：完整連結解回來沒有健康欄位〕
 - 分享 PDF（步程試算 V129、路線剖面比較 V22，2026-12-04 23:12 合併上線，PR #40 ede1720、PR #4 5319fd9）：jpgSize() 讀 JPEG 的 SOF 取寬高與色版；pdfOfJpgs() 把每頁 JPG 原樣（DCTDecode）寫成 PDF 1.4，頁面 A4（595.28 × 841.89 pt），比 JPG 合計多約 1–2 KB。範例路線（1 頁）與路線剖面比較範例（2 頁），直式、橫式：PDF 內每頁 JPEG 與下載的 JPG 逐位元組相同，qpdf --check 無錯；實走分析圖 PDF 同樣通過；手機模擬（Pixel 7、Web Share 以 stub 代替）分享出 1 個 application/pdf 檔。〔Chromium 實測，非真機〕
 - 路線剖面比較沒有全域 [hidden]{display:none}，.btn{display:inline-flex} 蓋過 hidden 屬性：沒有 Web Share 的瀏覽器（桌機 Firefox、Linux Chrome）仍顯示「分享圖片」，按了沒反應（V22 之前就如此，V22 未改）。〔Chromium 實測 2026-12-04〕
@@ -67,5 +67,5 @@
 - 已修改檔案（2026-11-30，10:15 合併上線）：class-hiking-calculator index.html（V124，6,554 行）、README.md、CHANGELOG.md；00 的步程試算行號依 V124 以 difflib 重算。
 - 已修改檔案（2026-11-26，19:11 合併上線）：class-hiking-calculator index.html（V122）、README.md、CHANGELOG.md；00 的步程試算行號依 V122 重算（6,268 行）。
 - 已修改檔案（2026-12-04 23:12 合併上線，版本行 23:12）：class-hiking-calculator index.html（V129：jpgSize()、pdfOfJpgs()、sharePdf() 新增；匯出卡 btnPdf、實走列 btnActPdf；.picbtns 讓圖片與 PDF 按鈕一起換行；EN；說明一行）、README.md、CHANGELOG.md，PR #40；multi-route-profile-comparison index.html（V22：canSharePdf()、jpgSize()、pdfOfJpgs() 新增；btnPdf；.picbtns；EN；說明一段）、README.md（步驟 4）、CHANGELOG.md，PR #4；00 兩頁行號以 acorn 解析函數範圍重算。dirty-gpx 10/10。
-- 待合併（2026-12-05）：7 個 repo 新增 .github/workflows/check.yml、.github/scripts/syntax.mjs、smoke.mjs（只給開發者，無版本行）；file2md index.html L28 改載 cdn.sheetjs.com 的 xlsx 0.20.3（V20，版本行合併時寫）；markets、fuel、file2md 各自的 .ai/01–02 同步；00 行號不變（L28 原行替換）。
-- 下一步唯一動作：Shainy 說「合併」後，file2md 補 V20 版本行，7 個 PR 合併，本檔改記合併時間。其餘待 Shainy 指定（分享 PDF 真機確認 300 dpi；V121 選段實機確認；跑步 5.7–14 的 6 筆核准與 2026-09-24 判斷）。
+- 已修改檔案（2026-12-05 21:43 合併上線，版本行 21:43）：7 個 repo 新增 .github/workflows/check.yml、.github/scripts/syntax.mjs、smoke.mjs（只給開發者，無版本行）；file2md index.html L28 改載 cdn.sheetjs.com 的 xlsx 0.20.3、README.md、CHANGELOG.md（V20）；markets、fuel、file2md 各自的 .ai/01–02 同步；00 行號不變（L28 原行替換）。
+- 下一步唯一動作：待 Shainy 指定（分享 PDF 真機確認 300 dpi；V121 選段實機確認；跑步 5.7–14 的 6 筆核准與 2026-09-24 判斷）。
