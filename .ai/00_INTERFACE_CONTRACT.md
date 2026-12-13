@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-06 07:08，main（步程試算 PR #42 182ec96、路線剖面比較 PR #6 6bf62ac、上山籌碼評估 PR #15 9610aed 合併；總首頁 PR #20）。版本：總首頁 V10、步程試算 V129、路線剖面比較 V23、上山籌碼評估 V38；Umami 改動依 Shainy 指示不加版本行，V23、V38 只記 LINE 文字修正。三頁函數行號以 acorn 核對（上山籌碼評估 index.html 原索引差 10 行，已更正）。上一次核對：2026-12-04。
+- 索引核對：2026-12-13，路線剖面比較分支 load-card（V24，PR #7，待 Shainy 合併；合併後即為 main），行號以 acorn 解析函數範圍；其他三頁同 2026-12-06 07:08 main（步程試算 PR #42 182ec96、上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V129、路線剖面比較 V24（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
 | Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,698） | V129 |
-| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,306） | V23 |
+| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,732） | V24 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
 
@@ -49,13 +49,15 @@
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
-- 軌跡解析：parseXml() L436–476、readFile() L488–497、loadJSZip() L478–487（讀 KMZ 才載入）
-- DEM 補缺：getTile() L551–569、demAt() L570–576、ensureDtm() L1527–1539
-- 路線資料：newRoute() L618–629、base() L630–677、prof() L693–785
-- A4 圖卡：buildDoc() L805–1297、drawPreview() L1545–1560、setDpi() L1815–1823、makeJpgs() L1828–1840、saveBlob() L1849–1859、canSharePdf() L1865–1871、jpgSize() L1872–1881、pdfOfJpgs() L1882–1906（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2006）
-- 剖面編輯：drawEdit() L1575–1640、edWire() L1713–1802
-- 儲存：saveState() L1912–1915、loadState() L1916–1926
-- 分享短連結（L2037–2292）：與步程試算同構
+- 軌跡解析：parseXml() L498–538、readFile() L550–559、loadJSZip() L540–549（讀 KMZ 才載入）
+- DEM 補缺：getTile() L613–631、demAt() L632–638、ensureDtm() L1855–1867
+- 路線資料：newRoute() L680–691、base() L692–739、prof() L755–847
+- 負荷計算（V24，用 prof() 畫圖那條平滑剖面）：bodyKg() L851–851、packSegs() L852–868、effortOf() L869–886、highKm() L887–894、oneWayOf() L895–898、loadData() L900–911、packLabel() L914–918、loadCallout() L926–936
+- A4 圖卡：buildDoc() L956–1448、drawPreview() L1873–1889、setDpi() L2193–2201、makeJpgs() L2206–2218、saveBlob() L2228–2238、canSharePdf() L2244–2250、jpgSize() L2251–2260、pdfOfJpgs() L2261–2285（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2386）
+- 負荷比較圖（V24，直式長圖 528 px 排版、寬 2,480 px）：buildLoadDoc() L1452–1624、renderPacks() L1892–1907、drawLoad() L1909–1926、makeLoadJpg() L1932–1938；輸入與按鈕的事件在 L2401–2445
+- 剖面編輯：drawEdit() L1953–2018、edWire() L2091–2180
+- 儲存：saveState() L2291–2294、loadState() L2295–2305（S.body 體重字串、各路線 o.pack／o.cmp 隨專案存）
+- 分享短連結（L2463–2718）：與步程試算同構
 
 ### 3. 上山籌碼評估：Leveraged-Outdoor-Strategy
 

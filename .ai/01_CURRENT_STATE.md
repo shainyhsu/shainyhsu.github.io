@@ -1,12 +1,14 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-06 07:15（台灣時間）
+- 最後更新：2026-12-13 08:42（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
 
-- 當前唯一原子任務：Umami 事件、排除自己的紀錄、逐按鈕風險評估（三個工具 2026-12-06 07:08 合併上線；總首頁 PR #20）。Shainy 2026-12-06 05:54 逐字：「先做：避開統計到我自己的紀錄。在幾個關鍵按鈕加 Umami 事件。步程試算：選檔、匯出、分享、載入實走紀錄；剖面比較：加入第 2 條路線、匯出；籌碼：建立行程、匯出。風險評估：也評估在哪些按鈕要做。」07:00 逐字：「・領隊頁載入 Umami，這頁抓回隊員回覆後會顯示健康資料。合併 #15 ，接受這個取捨。其他都照建議修正與合併。但關於umami的部分，都不要在readme.md和changelog.md裡說明，版本也不用更新. 籌碼頁的表單說明寫了「LINE、訊息都可以」，違反「不要寫 LINE」的規則，一併修改。」
-- 完成驗收條件：四個 repo 各一個分支 umami-events、一個 PR（步程試算 #42、路線剖面比較 #6、上山籌碼評估 #15、總首頁 #20），GitHub 上 CI 通過；本機攔截測試：指定的動作與建議加的動作各送一筆事件，只有名稱與 as／of，網址不含 ? 與 #，不含檔名、路線名、行程名；?notrack=1 後 0 筆、?notrack=0 後恢復；127.0.0.1 副本 0 筆；member.html 不載入 Umami；README.md、CHANGELOG.md 不提 Umami，Umami 改動不加版本行；上山籌碼評估與路線剖面比較的頁面文字不寫 LINE；Shainy 說合併才合併（07:00 已說）。
+- 當前唯一原子任務：路線剖面比較 V24 負荷比較圖（做功與熱量），PR #7，待 Shainy 合併。Shainy 2026-12-13 08:14 逐字：「Llm移交打包進來，repo - 路線剖面比較，我要新增做功與耗費能量的功能，如附件，並且可以分享如圖」（附件：嘉明湖與桃山七條路線交接包、直式比較圖）。之後的選項回答：圖卡＝直式長卡，同附圖；背重＝單值或區間＋中途換背重；欄位位置＝「不確定如何調整與呈現方式」（採負荷比較區塊一表填完，附畫面給他看）；對照路線＝預設第 2 條，下拉可改。
+- 完成驗收條件：路線剖面比較新增「負荷比較」區塊（體重、對照路線、每條畫在圖上的路線一列背重，可區間與中途換背重，即時顯示 kJ 與大卡）；算法同交接包 README，用頁面畫圖那條平滑剖面；交接包七路線專案的七條全程值與 route_metrics.csv 相差 ≤0.011，安平坑單程與四季林道分段相同；直式長圖照附圖版面，寬 2,480 px、300 dpi，可下載 JPG、分享圖片、分享 PDF；中英文與深淺色無錯誤；一個分支、一個 PR，Shainy 說合併才合併；Shainy 用手機確認圖與按鈕位置。
+- 前一任務：Umami 事件、排除自己的紀錄、逐按鈕風險評估（三個工具 2026-12-06 07:08 合併上線；總首頁 PR #20）。Shainy 2026-12-06 05:54 逐字：「先做：避開統計到我自己的紀錄。在幾個關鍵按鈕加 Umami 事件。步程試算：選檔、匯出、分享、載入實走紀錄；剖面比較：加入第 2 條路線、匯出；籌碼：建立行程、匯出。風險評估：也評估在哪些按鈕要做。」07:00 逐字：「・領隊頁載入 Umami，這頁抓回隊員回覆後會顯示健康資料。合併 #15 ，接受這個取捨。其他都照建議修正與合併。但關於umami的部分，都不要在readme.md和changelog.md裡說明，版本也不用更新. 籌碼頁的表單說明寫了「LINE、訊息都可以」，違反「不要寫 LINE」的規則，一併修改。」
+- 前一任務驗收條件：四個 repo 各一個分支 umami-events、一個 PR（步程試算 #42、路線剖面比較 #6、上山籌碼評估 #15、總首頁 #20），GitHub 上 CI 通過；本機攔截測試：指定的動作與建議加的動作各送一筆事件，只有名稱與 as／of，網址不含 ? 與 #，不含檔名、路線名、行程名；?notrack=1 後 0 筆、?notrack=0 後恢復；127.0.0.1 副本 0 筆；member.html 不載入 Umami；README.md、CHANGELOG.md 不提 Umami，Umami 改動不加版本行；上山籌碼評估與路線剖面比較的頁面文字不寫 LINE；Shainy 說合併才合併（07:00 已說）。
 - 前一任務（2026-12-05 21:47 合併上線）：20:31 盤點的三個弱點逐一修正。Shainy 2026-12-05 20:31 逐字：「直接列出這幾repo最大的三個弱點,每個給一個具體修正方法」；20:53 逐字：「逐一排序修正。」(1) 上山籌碼評估完整連結帶出健康資料：查證不成立，撤回，不改；(2) 7 個 repo 沒有自動檢查：加 CI；(3) file2md 的 SheetJS 0.18.5 有 CVE-2023-30533、CVE-2024-22363：換 0.20.3。Shainy 21:24 選 A（從 cdn.sheetjs.com 載，不放進 repo）、21:26 選 1（只有 file2md 加 V20）。2026-12-05 21:47 合併上線（Shainy 21:36 逐字「合併」）。
 - 前一任務驗收條件：7 個 repo 各一個分支、一個 PR（總首頁 #19、步程試算 #41、路線剖面比較 #5、上山籌碼評估 #14、markets #4、fuel #4、file2md #4），GitHub 上 CI 通過；file2md 的 SheetJS 0.20.3 在 CI 從 cdn.sheetjs.com 實際載入、SRI 通過，xlsx、xls、合併儲存格測試檔新舊版輸出逐字相同；Shainy 說合併才合併。
 - 前一任務：分享 PDF，步程試算 V129＋路線剖面比較 V22（2026-12-04 23:12 合併上線，PR #40 ede1720、PR #4 5319fd9；Shainy 23:11 逐字「合併上線」）。Shainy 2026-12-04 22:20 逐字：「我要步程試算和路線剖面比較這兩個repo，新增分享pdf，已避免辛苦做的高解析圖，卻因低品質的line，被Line強迫別人只能看到低解析度圖而體驗不佳。」
@@ -21,6 +23,7 @@
 
 ## 2. 已驗證事實（Verified Facts）
 
+- 路線剖面比較 V24 負荷比較圖（2026-12-13 開 PR #7，未合併）：effortOf() 用 prof() 的平滑剖面，上坡正功＝Σ(體重＋背重)×9.81×上升÷1000 kJ；熱量＝Σ(體重＋背重)×C(s)×坡面距離÷4184，C(s)＝Minetti 等人 2002（J Appl Physiol 93:1039–1046，淨耗能：論文以量測減靜息 VO2 計算），坡度截 ±0.45；highKm() 為 3,000 m 以上水平距離；鏡像路線在單段背重、未截段、未校正距離時附單程估算。交接包七路線專案＋背重：七條全程 kJ、大卡（兩端）、3,000 m 以上距離與 CSV 最大差 0.0048；安平坑單程 581.92 kJ／715.07 大卡、四季林道 3.5 km 換背重相同。圖寬 2,480 px（528 px 排版×SCL），超過 16 MP 時縮小（10 條長名稱測到 297 dpi）。熱量一律取到 10 大卡（嘉明湖顯示 990，交接圖用特例顯示 1,000）。新按鈕帶 Umami 事件 load-export（as＝jpg／pdf），依 Shainy 指示不寫 README、CHANGELOG。.btn[hidden]{display:none} 修好舊「分享圖片」在不能分享的瀏覽器仍顯示的問題。〔Chromium 實測，非真機〕
 - Umami 追蹤碼（umami-software/umami main 71b7be5，2026-12-02，src/tracker/index.ts、src/app/api/send/route.ts）：預設送完整網址（含 ? 與 #），伺服器把路徑連同 # 存成頁面路徑；data-exclude-search、data-exclude-hash 各自拿掉；data-domains 比對 location.hostname；localStorage 有 umami.disabled 就不送開頁計數也不送事件；data-umami-event 在點擊的捕捉階段送出，按鈕原本動作照常（沒有 data-before-send 時不攔連結）。〔原始碼核對＋攔截實測〕
 - 2026-12-06 攔截實測（Chrome headless、自建開源追蹤碼、所有請求留在本機）：V129／V22 開短連結 …/?lang=zh#k=ID.KEY 時，開頁計數網址含 #k=ID.KEY，頁面清掉 # 後再送一筆、來源欄含同一串；127.0.0.1 副本也計數。合併版同樣情境 1 筆、網址不含 ? 與 #；步程試算 13 筆（開頁、hike-file、hike-export 計畫 4、hike-share 3d 與 link、hike-walk、hike-export 實走 3、hike-fit team）、路線剖面比較 6 筆（開頁、profile-file、profile-route2、JPG、PDF、profile-share）、上山籌碼評估 6 筆（開頁、leverage-start、leverage-trip、JPG、文字、leverage-form）；?notrack=1 後 0 筆，?notrack=0 後恢復；127.0.0.1 副本 0 筆；測試 GPX 的路線名與檔名、行程名都不在任何一筆；籌碼表單說明顯示「訊息 App」、無 LINE。〔Chromium 攔截實測；Umami Cloud 的 script.js 此環境連不到〕
 - 合併上線（2026-12-06 07:08）：步程試算 PR #42 182ec96（無版本行）、路線剖面比較 PR #6 6bf62ac（V23 只記長連結提示不寫 LINE）、上山籌碼評估 PR #15 9610aed（V38 只記表單說明不寫 LINE）；三個 repo 的 README.md、CHANGELOG.md 都不提 Umami。GitHub Actions 三個都通過。〔GitHub 核對〕
@@ -48,6 +51,7 @@
 
 ## 3. 未驗證想法與待確認假設（Unverified，不得當作已實作）
 
+- [Unverified] 負荷比較區塊的欄位位置（一表填完全部路線）是否符合 Shainy 的操作習慣；真手機分享面板與訊息 App 顯示未實測。
 - [Unverified] Umami Cloud 實際提供的 script.js 與開源 main 行為相同（data-domains、data-exclude-search、data-exclude-hash 官方文件有列）；事件在 Umami 後台出現，待合併後確認。
 - [Unverified] Umami 後台過去的頁面路徑可能含短連結 #k=…（解密金鑰在內）與完整連結 #s=…：依伺服器原始碼與 V129／V22 攔截結果推定，未看後台。
 - [Unverified] ?notrack=1 要在每個瀏覽器各開一次：訊息 App 的內建瀏覽器、無痕視窗、清除網站資料後都要重設。
@@ -79,4 +83,5 @@
 - 已修改檔案（2026-12-04 23:12 合併上線，版本行 23:12）：class-hiking-calculator index.html（V129：jpgSize()、pdfOfJpgs()、sharePdf() 新增；匯出卡 btnPdf、實走列 btnActPdf；.picbtns 讓圖片與 PDF 按鈕一起換行；EN；說明一行）、README.md、CHANGELOG.md，PR #40；multi-route-profile-comparison index.html（V22：canSharePdf()、jpgSize()、pdfOfJpgs() 新增；btnPdf；.picbtns；EN；說明一段）、README.md（步驟 4）、CHANGELOG.md，PR #4；00 兩頁行號以 acorn 解析函數範圍重算。dirty-gpx 10/10。
 - 已修改檔案（2026-12-05 21:47 合併上線，版本行 21:47）：7 個 repo 新增 .github/workflows/check.yml、.github/scripts/syntax.mjs、smoke.mjs（只給開發者，無版本行）；file2md index.html L28 改載 cdn.sheetjs.com 的 xlsx 0.20.3、README.md、CHANGELOG.md（V20）；markets、fuel、file2md 各自的 .ai/01–02 同步；00 行號不變（L28 原行替換）。
 - 已修改檔案（2026-12-06 07:08 合併上線）：步程試算 index.html（btnPic、btnPdf、btnGpx、btnCopy、btn3d、btnActPic、btnActPdf、btnActSave 加 data-umami-event；handleFile()、handleActFile()、分享短連結 link(mode).then、btnOptimizeLorentz 的兩個套用分支各加一行 umami.track；Umami 標籤加三個屬性），PR #42 182ec96，無版本行；路線剖面比較 index.html（btnSave、btnShare、btnPdf 加 data-umami-event；addFiles() 加 n0、profile-file、profile-route2；分享短連結加 profile-share；Umami 標籤加三個屬性；longNote() 不寫 LINE）、README.md、CHANGELOG.md（V23 只記 LINE），PR #6 6bf62ac；上山籌碼評估 index.html（領隊頁新增 Umami 標籤；ensureTrip() 首次登記成功送 leverage-trip；點擊總管加 leverage-export、leverage-start、leverage-form；renderIntake() 不寫 LINE）、README.md、CHANGELOG.md（V38 只記 LINE），PR #15 9610aed；總首頁 index.html（?notrack=1／0 開關與狀態列，無版本行），PR #20；00（三頁函數行號以 acorn 核對）、01、02。dirty-gpx 10/10；四個 repo 的 syntax.mjs、smoke.mjs 本機與 GitHub Actions 通過。
-- 下一步唯一動作：待 Shainy 指定。他需在每個瀏覽器開一次 https://shainyhsu.github.io/?notrack=1（含訊息 App 內建瀏覽器），再到 Umami 後台確認事件。其他候選照舊：分享 PDF 真機確認 300 dpi；V121 選段實機確認；跑步 5.7–14 的 6 筆核准與 2026-09-24 判斷。
+- 已修改檔案（2026-12-13，PR #7 待合併）：multi-route-profile-comparison index.html（V24，2,732 行：負荷計算 bodyKg()、packSegs()、effortOf()、highKm()、oneWayOf()、loadData()、packLabel()、loadCallout()；圖卡 buildLoadDoc()；頁面 renderPacks()、drawLoad()、makeLoadJpg()；S.body、o.pack、o.cmp；msg() 改寫入 MSGID；新區塊 loadCard 與 EN 字串；.btn[hidden]）、README.md、CHANGELOG.md；00 的路線剖面比較索引以 acorn 重算。
+- 下一步唯一動作：Shainy 看手機畫面與長圖後，決定合併 PR #7 與本 repo 的 .ai PR，或指出要改的地方（欄位位置、標語、取整）。
