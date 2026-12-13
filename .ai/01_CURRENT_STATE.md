@@ -1,11 +1,12 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-13 14:50（台灣時間）
+- 最後更新：2026-12-13 18:25（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
 
-- 當前唯一原子任務：待 Shainy 指定。
+- 當前唯一原子任務：路線剖面比較 V25 分頁模式與重新設計，PR #9，待 Shainy 合併。Shainy 2026-12-13 17:45 逐字（兩行）：「原來沒有時間時，怎麼預估耗費能量？」「現在路線剖面比較的版面非常突兀，直接把能量耗費圖表接在下半面，完全的粗糙與不協調，版面也太過長，改成分頁模式與重新設計。」選項回答：分頁＝「三頁：路線／圖卡／負荷（推薦）」；電腦版＝「左欄固定路線，右欄切換（推薦）」；負荷頁＝「每條收成一列，點開才填（推薦）」。
+- 完成驗收條件：寬度 980 px 以下固定底部分頁列 路線／圖卡／負荷，樣式同步程試算，每頁只顯示該區；980 px 以上左欄固定路線、右欄上方切換 剖面圖卡／負荷比較；負荷頁的體重、年齡層、性別成一組，各路線收成一列（收起時顯示爬升做功、熱量、背重與時間），點開才填，重畫後保持展開；手機直式的剖面編輯停在分頁列上；熱量數字不變；中英文、深淺色沒有頁面錯誤；340–412 px 不橫向捲動、輸出按鈕一列；一個分支一個 PR，CI 通過，Shainy 說合併才合併。
 - 前一任務：路線剖面比較負荷卡與負荷表只標爬升做功，併入 V24（2026-12-13 14:46 合併上線，PR #8 3553369；Shainy 14:42 逐字「合併為v24就好」，不另立 V25）。Shainy 2026-12-13 14:32 逐字（附線上 V24 六條路線長圖）：「爬升做功和下降做功容易讓人誤以為相加等於總做功，或是相減得到實際做功，不容易明瞭其中含義，是否只標示爬升做功？」
 - 前一任務驗收條件：長圖做功欄每條路線只有爬升做功一條；頁面負荷表只列 ↑ kJ；單程註腳只列爬升做功；說明與註腳寫明下坡為何不列、下坡看哪裡；標題、欄名、註腳一律用「爬升做功」；熱量數字不變（與 Python 獨立算式差 0）；中英文同步；一個分支一個 PR，CI 通過，Shainy 說合併才合併。
 - 前一任務：路線剖面比較 V24 負荷比較圖（做功與熱量）＋步程試算 V130「下載分段時間」（2026-12-13 14:06 合併上線：步程試算 PR #43 3068724、路線剖面比較 PR #7 f5b89ca、本 repo .ai PR #21；Shainy 14:03 逐字「合併」）。Shainy 2026-12-13 08:14 逐字：「Llm移交打包進來，repo - 路線剖面比較，我要新增做功與耗費能量的功能，如附件，並且可以分享如圖」（附件：嘉明湖與桃山七條路線交接包、直式比較圖）。之後的選項回答：圖卡＝直式長卡，同附圖；背重＝單值或區間＋中途換背重；欄位位置＝「不確定如何調整與呈現方式」（採負荷比較區塊一表填完，附畫面給他看）；對照路線＝預設第 2 條，下拉可改。09:11 逐字：「輸出按鈕排成一列，不要換行。下坡就缺乏做功資料？體重和背負重量難道就只能粗暴的合併？能否更細緻地計算？都用路線全名就好，不然在將一條路線拆分比較時，容易發生同名或混淆問題。A4 圖卡上的揹負文字（在各路線的「調整」裡）和這裡的背重要連動，也就是原來背多重的設定，要更改為一個可設定的範圍區間。含靜息代謝比較好（如活動+靜息代謝，這樣分開標示）。分析考慮低氧和步速是否可行。」12:07 逐字：「改用以下方法計算：・複雜地形以 Santee 公式（含下坡修正）最準：…・重負荷另有 Looney 2022 的 LCDA 背負公式：…・揹得越久，耗能會隨時間上升：…」（三點各附 Claude 前一則回覆的原文引句與網址）。選項回答：模型＝「±12% 內 Santee,外用 LCDA 依坡度換模型,還未到交界處數值，就用雙曲線擬合。」，漸變＝「8%→12%（推薦）」；步速＝「等步程試算匯出分段時間」，再答「兩個 repo 這輪一起做完」；η＝「路況名稱與步程試算同步，拿捏各路段該設的係數」，再答「林道1，一般步道1.1，樹根岩塊1.5，泥濘草徑1.6」；Patton＝「只在卡上註明（推薦）」。13:10 逐字：「繼續」。
@@ -26,6 +27,8 @@
 
 ## 2. 已驗證事實（Verified Facts）
 
+- V25 分頁（PR #9 commit 99a87bb，未合併）：手機 412 px 起始在「路線」，三顆分頁 56 px 在底部，停靠的剖面編輯底緣與分頁列頂緣同為 858 px；各分頁只顯示自己的區塊；頁高 路線 2,312 px、圖卡 1,619 px、負荷 2,598 px（改版前一頁 7,421 px）；電腦 1,280 px 剖面圖卡 2,183 px、負荷比較 2,210 px（改版前 5,267 px）；由手機寬拉成電腦寬時保留所選分頁；負荷頁 7 列一開始全收起，點一下展開，打字與「＋中途換背重」重畫後仍展開；英文標籤 Routes／Card／Load、Profile card／Load comparison，aria-label Tabs；340、360 px 中英文兩個分頁的輸出按鈕都是一列；熱量與 V24 相同（差 0.000000）；smoke 淺深色通過。〔Chromium 實測，非真機〕
+- 沒有時間時的熱量（第一、二輪，2026-12-13 17:45 Shainy 問）：活動熱量用 Minetti 等 2002 每公斤每公尺耗能 C(s)（10 位跑者在 −45%～+45% 跑步機以不同步速測得，取各坡度最低值，水平 1.64 J·kg⁻¹·m⁻¹）×（體重＋背重）× 坡面距離，只看坡度、不看步速，所以不用時間；靜息＝基礎代謝 × 時間，沒填時間就只有活動熱量。第三輪起 Santee／LCDA 是功率（W），要步速，所以要步程試算的分段時間，沒載入只算做功。
 - 只標爬升做功（併入 V24：PR #8 3553369，2026-12-13 14:46 合併上線；V24 版本行全文改寫、時間改為 14:46，README、CHANGELOG 沒有 V25；合併前 CI 通過，main 仍是 PR #7 合併版 f5b89ca、沒有別的新 commit）：嘉明湖 往返（體重 50、背 5 kg）上坡正功 788.6 kJ、下坡負功 788.6 kJ，相減 −0.1、相加 1,577.2；同一份測試分段時間下，活動熱量落在上坡步 1,025.2 大卡（移動 5.93 小時）、下坡步 210.4 大卡（3.79 小時），下坡約為上坡的 0.21。改版後負荷表中英文都只列 ↑ kJ、頁面上沒有「上坡正功／下坡負功／爬坡正功」；熱量與 V24 相同（差 0.000000）；長圖中文 2,405 × 6,654 px（291 dpi）、英文 2,266 × 7,062 px（274 dpi）。〔Chromium 實測，非真機〕
 - 合併上線（2026-12-13 14:06，Shainy 14:03 逐字「合併」）：步程試算 PR #43 3068724（V130，版本行 14:06）、路線剖面比較 PR #7 f5b89ca（V24，版本行 14:06）、本 repo .ai PR #21；合併前兩個 main 都沒有新 commit，main 的 index.html 與測試過的分支逐字相同；GitHub Actions：版本時間 commit 27c76bd、2175821 的 Checks 通過後才合併，合併後 main 的 Checks 與 pages build and deployment 都成功（14:06:37、14:06:49）。〔GitHub 核對；線上頁面未另外開啟〕
 - 路線剖面比較 V24 負荷比較圖（2026-12-13 開 PR #7，14:06 合併上線）：effortOf() 用 prof() 的平滑剖面，上坡正功＝Σ(體重＋背重)×9.81×上升÷1000 kJ；熱量（第一、二輪）＝Σ(體重＋背重)×C(s)×坡面距離÷4184，C(s)＝Minetti 等人 2002（J Appl Physiol 93:1039–1046），坡度截 ±0.45，第三輪已換成 Santee／LCDA（見下）；highKm() 為 3,000 m 以上水平距離；鏡像路線在單段背重、未截段、未校正距離時附單程估算。交接包七路線專案＋背重：七條全程 kJ、大卡（兩端，第一輪 Minetti 值）、3,000 m 以上距離與 CSV 最大差 0.0048；安平坑單程 581.92 kJ／715.07 大卡、四季林道 3.5 km 換背重相同。圖寬 2,480 px（528 px 排版×SCL），超過 16 MP 時縮小（10 條長名稱測到 297 dpi）。熱量一律取到 10 大卡（嘉明湖顯示 990，交接圖用特例顯示 1,000）。新按鈕帶 Umami 事件 load-export（as＝jpg／pdf），依 Shainy 指示不寫 README、CHANGELOG。.btn[hidden]{display:none} 修好舊「分享圖片」在不能分享的瀏覽器仍顯示的問題。〔Chromium 實測，非真機〕
@@ -66,6 +69,7 @@
 - [Unverified] 步速上限 2.5 m/s（擋 GPS 跳點）；兩頁長度不同時照比例對應每 20 m。
 - [Unverified] 低氧（3,000 m 以上）與長時間背負的耗能上升（Patton 等人 1991：背約體重 41% 以上，12 km 內升 10–18%）都沒算進熱量，卡上只註明。
 - [Unverified] 真手機（Pixel）的「下載分段時間」檔名、檔案挑選器與載入流程未實測。
+- [Unverified] V25 分頁在真手機（Pixel 手勢導覽、iPhone 底部安全區）的底部分頁列高度、停靠編輯與分頁列的接縫、點按 details 列後是否殘留 hover 顏色，都未實測；iOS Safari 的 details toggle 事件未實測。
 - [Unverified] Umami Cloud 實際提供的 script.js 與開源 main 行為相同（data-domains、data-exclude-search、data-exclude-hash 官方文件有列）；事件在 Umami 後台出現，待合併後確認。
 - [Unverified] Umami 後台過去的頁面路徑可能含短連結 #k=…（解密金鑰在內）與完整連結 #s=…：依伺服器原始碼與 V129／V22 攔截結果推定，未看後台。
 - [Unverified] ?notrack=1 要在每個瀏覽器各開一次：訊息 App 的內建瀏覽器、無痕視窗、清除網站資料後都要重設。
@@ -101,4 +105,5 @@
 - 已修改檔案（2026-12-13 09:43，PR #7 第二輪 commit 39f361b，14:06 合併上線）：multi-route-profile-comparison index.html（2,838 行：BMR_EQ、bmrHour()、whoTxt()、hrsOf() 新增；effortOf() 加下坡負功；loadData() 用全名並算靜息與合計；packSet()、packText()、packFromText()、migratePack()、hrsLabel()、totShown() 新增；buildLoadDoc() 表格改為全名一行＋做功上下兩條＋熱量合計長條與活動／靜息兩行、標頭與 3,000 m 區名稱換行、註腳；packRowsHtml()、packInput()、packAct()、focusAt() 新增，renderPacks() 加時間列，renderList() 調整的揹負文字框改成背重，onListInput()／onListClick() 處理背重；A4 兩處揹負文字改用 packText()；S.age、S.sex、o.hrs；loadState() 呼叫 migratePack()；.outrow 一列按鈕；EN 字串；說明三段與出處加 Schofield）、README.md、CHANGELOG.md（V24 版本行改寫，09:43）；00 的路線剖面比較索引以 acorn 重算並逐條核對；02 加 Dead End 9。
 - 已修改檔案（2026-12-13 13:25–13:30，第三輪；14:06 合併上線，兩個版本行改為 14:06，commit 27c76bd、2175821）：multi-route-profile-comparison index.html（V24，2,939 行：effortOf() 的 Minetti 換成 BLEND、santeeW()、lcdaW()、blendW()、modelW()；trailParse()、trailTime()、trailFit() 新增；loadData() 加步速與時間來源，沒分段時間只算做功；buildLoadDoc() 標時間來源、未載入列、熱量模型與 Patton 註腳；renderPacks() 加「分段時間」列（載入／換一個檔／刪除）、trailNote()、hmTxt()；隱藏 input ldTrailFile；說明三段、出處、EN 字串；英文路況名同步步程試算）、README.md、CHANGELOG.md（V24 版本行改寫，13:25），PR #7 commit 04665f8，13:50 改 Santee 末項為 25·V²（commit 3264391）；class-hiking-calculator index.html（V130，6,753 行：CORE 加 TRAIL_ETA、toTrailJSON() 並回傳；頁面加 walkSteps()、saveTrail()、按鈕 btnTrail「下載分段時間」（Umami hike-export as=trail）、分享說明一句、EN）、tests/trail-json.test.js（新）、README.md、CHANGELOG.md（V130，13:30），PR #43 commit fee4973；00 兩頁索引以 acorn 重算並逐條核對（146 項、0 錯），第四節改為 TrailJSON v1；02 加決策四條與 Dead End 10、11。
 - 已修改檔案（2026-12-13 14:40–14:46，14:46 合併上線）：multi-route-profile-comparison index.html（併入 V24，2,939 行、行號不變：buildLoadDoc() 的 capW、anyRange 不再看 wn，做功欄只畫 ↑ 一條，欄名「爬升做功／kJ・抬高身體與背包」；loadCallout() 標題與句子改「爬升做功」；單程註腳只列爬升做功；做功註腳與說明段改寫；renderPacks() 的 .pk-v 去掉 ↓；首頁說明句；effortOf() 註解，註解不寫版本；EN 字串）、README.md（功能行；V24 版本行全文改寫、時間 14:46，刪去 V25 行）、CHANGELOG.md（同），PR #8 3553369；00 的索引核對與 effortOf 說明；02 加決策一條、Dead End 12。
-- 下一步唯一動作：待 Shainy 指定新任務。
+- 已修改檔案（2026-12-13 18:12，待合併）：multi-route-profile-comparison index.html（V25，3,005 行：CSS 新增 .form.f3、分頁 .tabbar 兩種排法、#editCard 停在分頁列、.setrow>.seg；.pk 改為 details 卡片列與 .pk-t、.pk-m、.pk-b；HTML 右欄第一個元素加 #tabBar，負荷區分成「身體」、各路線、對照路線三段；JS renderPacks() 輸出 details 並用 LDOPEN、drawLoad() 填 .pk-m、toggle 監聽、清空路線時清 LDOPEN、分頁切換 IIFE、loadFileName() 的檔名換底線；EN 新增 7 組，「負荷比較」改 Load comparison）、README.md（功能、用法第 5 步、V25）、CHANGELOG.md（V25，18:12），PR #9；00 第 2 節以 difflib＋acorn 重算並逐條核對（63 項、0 錯），加「分頁（V25）」一條；02 加版面決策一條。
+- 下一步唯一動作：Shainy 看 V25 手機與電腦截圖後，決定合併 PR #9 與本 repo 的 .ai PR，或指出要改的地方；合併時把 V25 版本行的時間改成合併時間。
