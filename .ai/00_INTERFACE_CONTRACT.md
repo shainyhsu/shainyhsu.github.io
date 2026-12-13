@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-13 18:50：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較分支 pace-v26（V26，PR #10 commit 40d4400，建在 V25 分支 tabs〔PR #9 99a87bb〕之上，兩個都待 Shainy 合併，先 #9 後 #10；合併後即為 main），行號以 acorn 解析函數範圍，由 V25 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V26（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-13 19:10：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較分支 pace-v26（V26，PR #10 commit d0e9c7d，建在 V25 分支 tabs〔PR #9 99a87bb〕之上，兩個都待 Shainy 合併，先 #9 後 #10；合併後即為 main），行號以 acorn 解析函數範圍，由 V25 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V26（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
 | Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,753） | V130 |
-| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,058） | V26（待合併，含 V25） |
+| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,063） | V26（待合併，含 V25） |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
 
@@ -50,17 +50,18 @@
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
-- 軌跡解析：parseXml() L574–614、readFile() L626–635、loadJSZip() L616–625（讀 KMZ 才載入）
-- DEM 補缺：getTile() L689–707、demAt() L708–714、ensureDtm() L2100–2112
-- 路線資料：newRoute() L756–767、base() L768–815、prof() L831–923
-- 負荷計算（V24，用 prof() 畫圖那條平滑剖面）：bodyKg() L927、BMR_EQ L928–930 與 bmrHour() L934–938（Schofield 1985 基礎代謝）、whoTxt() L939、hrsOf() L940–946、packSegs() L947–963、熱量模型 BLEND L965（坡度 8%／12%）與 santeeW() L966–970（Pandolf 1977＋Santee 2001 下坡修正，末項 25·V² 依 Looney、Santee 等 2018 更正）、lcdaW() L971–975（Looney 2022 LCDA 背負式＋2019 坡度項，坡度夾在 −40%～+45%）、blendW() L976–982（8%→12% 雙曲正切漸變）、modelW() L983、步程試算分段時間 trailParse() L1004–1020（讀 TrailJSON，實走分鐘涵蓋 ≥95% 才用）、trailTime() L1021–1034（每段秒數與 η；搭車段回 null）、trailFit() L1035–1043（高度變化相關係數，判斷是否同一路線或反向）、effortOf() L1044–1065（上坡正功 w；下坡負功 wn 仍計算，2026-12-13 14:46 起卡與負荷表都不顯示；V26 起每條路線都算活動熱量：tf 是步速函數，傳入坡度，另回傳移動秒數 t）、highKm() L1066–1073、oneWayOf() L1074–1077、loadData() L1079–1094、packLabel() L1097–1101、packSet() L1102、packText() L1103–1106（A4 揹負文字）、packFromText() L1107–1112 與 migratePack() L1113（舊 loadText 轉背重，loadState() 呼叫）、hrsLabel() L1115、totShown() L1119、loadCallout() L1124–1134
-- A4 圖卡：buildDoc() L1154–1646、drawPreview() L2118–2134、setDpi() L2488–2496、makeJpgs() L2501–2513、saveBlob() L2523–2533、canSharePdf() L2539–2545、jpgSize() L2546–2555、pdfOfJpgs() L2556–2580（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2681）
-- 負荷比較圖（V24，直式長圖 528 px 排版、寬至多 2,480 px；2026-12-13 14:46 起做功欄只有爬升做功一條）：buildLoadDoc() L1650–1865、packRowsHtml() L2137–2146（調整與負荷表共用，data-pk 連動）、renderPacks() L2148–2165、drawLoad() L2167–2188、packInput() L2206–2214、packAct() L2215–2221、focusAt() L2222、makeLoadJpg() L2227–2233、hmTxt() L2196、trailNote() L2197–2205（負荷表「分段時間」列的說明：檔名、長度、規劃或實走時間；長度差 >10%、高度對不上時提示）；輸入與按鈕的事件在 L2695–2754；路線清單 renderList() L1935–1988、onListInput() L1994–2004、onListClick() L2028–2050
-- 分頁（V25）：HTML #tabBar L279–283（右欄第一個元素，三顆 role=tab：routes／card／load，aria-controls 指 routeCard／prevCard／loadCard）；CSS L118–137（980 px 以上是右欄上方切換、路線鈕隱藏；以下是固定底部分頁列 56 px＋1 px 線，各分頁用 body 的 tab-routes／tab-card／tab-load 隱藏其他區塊）與手機直式 #editCard 停靠在分頁列上（bottom 57 px，L216）；切換程式 L2762–2778（cur 預設 routes，寬螢幕時 routes 對應 card；切換後送 resize 讓預覽與編輯圖依新寬度重畫；手機切換捲回頂端）；負荷頁各路線是 details.pk 一列（renderPacks() 輸出，LDOPEN L2147 記住展開，toggle 監聽 L2729，清空路線時一併清掉），收起時 .pk-v 顯示爬升做功與熱量、.pk-m 顯示背重與時間（drawLoad() 填入）；loadFileName() 的「負荷比較」先換底線，檔名維持 Load_comparison。
-- 步速（V26）：TERR_ETA／TERR_KEYS／TERR_TXT L984（路況與 η，同步程試算 TRAIL_ETA）、toblerMs() L985（Tobler 1993，水平速度 m/s）、paceFn() L986–993（每 20 m 依坡度給 Tobler 時間 × k；η 先取分段時間各段，否則路線的 o.terr；分段時間標搭車的段回 null）、calCand() L994（分段時間帶實走時間的路線）、calOf() L995–1003（校正：k＝實走移動時間 ÷ 同樣各段的 Tobler 時間，stop＝停留 ÷ 移動；取 o.cal 那條，否則第一條；S.cal＝"none" 關閉；k 不在 0.5–3 不用）；loadData() L1079–1094 的時間順序：手填 → 分段時間總時間 → 估（Tobler 時間 × k ×（1＋stop），hsrc＝"est"）→ 無；回傳 L.cal；calNote() L2190–2195 寫在步速選單下；HTML #ldCal L331、#ldCalNote；路況選單在 renderPacks() 各列（data-terr，change 監聽 L2727），步速選單 change L2728；S.cal 與各路線 o.terr、o.cal 隨專案存。
-- 剖面編輯：drawEdit() L2248–2313、edWire() L2386–2475
-- 儲存：saveState() L2586–2589、loadState() L2590–2600（S.body 體重、S.age 年齡層、S.sex 性別，都是字串；各路線 o.pack、o.hrs、o.cmp 隨專案存）
-- 分享短連結（L2789–3044）：與步程試算同構
+- 軌跡解析：parseXml() L578–618、readFile() L630–639、loadJSZip() L620–629（讀 KMZ 才載入）
+- DEM 補缺：getTile() L693–711、demAt() L712–718、ensureDtm() L2106–2118
+- 路線資料：newRoute() L760–771、base() L772–819、prof() L835–927
+- 負荷計算（V24，用 prof() 畫圖那條平滑剖面）：bodyKg() L931、BMR_EQ L932–934 與 bmrHour() L937–939（Schofield 1985 基礎代謝；V26 起 bmrHour(body, sex) 分男女）、whoTxt() L940、hrsOf() L941–947、packSegs() L948–964、熱量模型 BLEND L966（坡度 8%／12%）與 santeeW() L967–971（Pandolf 1977＋Santee 2001 下坡修正，末項 25·V² 依 Looney、Santee 等 2018 更正）、lcdaW() L972–976（Looney 2022 LCDA 背負式＋2019 坡度項，坡度夾在 −40%～+45%）、blendW() L977–983（8%→12% 雙曲正切漸變）、modelW() L984、步程試算分段時間 trailParse() L1005–1021（讀 TrailJSON，實走分鐘涵蓋 ≥95% 才用）、trailTime() L1022–1035（每段秒數與 η；搭車段回 null）、trailFit() L1036–1044（高度變化相關係數，判斷是否同一路線或反向）、effortOf() L1045–1066（上坡正功 w；下坡負功 wn 仍計算，2026-12-13 14:46 起卡與負荷表都不顯示；V26 起每條路線都算活動熱量：tf 是步速函數，傳入坡度，另回傳移動秒數 t）、highKm() L1067–1074、oneWayOf() L1075–1078、loadData() L1080–1099、packLabel() L1102–1106、packSet() L1107、packText() L1108–1111（A4 揹負文字）、packFromText() L1112–1117 與 migratePack() L1118（舊 loadText 轉背重，loadState() 呼叫）、hrsLabel() L1120、totShown() L1124、loadCallout() L1129–1139
+- A4 圖卡：buildDoc() L1159–1651、drawPreview() L2124–2140、setDpi() L2494–2502、makeJpgs() L2507–2519、saveBlob() L2529–2539、canSharePdf() L2545–2551、jpgSize() L2552–2561、pdfOfJpgs() L2562–2586（V22：所有頁面合成一個 PDF，與步程試算同碼；按鈕 btnPdf 的 click 在 L2687）
+- 負荷比較圖（V24，直式長圖 528 px 排版、寬至多 2,480 px；2026-12-13 14:46 起做功欄只有爬升做功一條）：buildLoadDoc() L1655–1871、packRowsHtml() L2143–2152（調整與負荷表共用，data-pk 連動）、renderPacks() L2154–2171、drawLoad() L2173–2194、packInput() L2212–2220、packAct() L2221–2227、focusAt() L2228、makeLoadJpg() L2233–2239、hmTxt() L2202、trailNote() L2203–2211（負荷表「分段時間」列的說明：檔名、長度、規劃或實走時間；長度差 >10%、高度對不上時提示）；輸入與按鈕的事件在 L2701–2759；路線清單 renderList() L1941–1994、onListInput() L2000–2010、onListClick() L2034–2056
+- 分頁（V25）：HTML #tabBar L278–282（右欄第一個元素，三顆 role=tab：routes／card／load，aria-controls 指 routeCard／prevCard／loadCard）；CSS L117–136（980 px 以上是右欄上方切換、路線鈕隱藏；以下是固定底部分頁列 56 px＋1 px 線，各分頁用 body 的 tab-routes／tab-card／tab-load 隱藏其他區塊）與手機直式 #editCard 停靠在分頁列上（bottom 57 px，L215）；切換程式 L2767–2783（cur 預設 routes，寬螢幕時 routes 對應 card；切換後送 resize 讓預覽與編輯圖依新寬度重畫；手機切換捲回頂端）；負荷頁各路線是 details.pk 一列（renderPacks() 輸出，LDOPEN L2153 記住展開，toggle 監聽 L2734，清空路線時一併清掉），收起時 .pk-v 顯示爬升做功與熱量、.pk-m 顯示背重與時間（drawLoad() 填入）；loadFileName() 的「負荷比較」先換底線，檔名維持 Load_comparison。
+- 步速（V26）：TERR_ETA／TERR_KEYS／TERR_TXT L985（路況與 η，同步程試算 TRAIL_ETA）、toblerMs() L986（Tobler 1993，水平速度 m/s）、paceFn() L987–994（每 20 m 依坡度給 Tobler 時間 × k；η 先取分段時間各段，否則路線的 o.terr；分段時間標搭車的段回 null）、calCand() L995（分段時間帶實走時間的路線）、calOf() L996–1004（校正：k＝實走移動時間 ÷ 同樣各段的 Tobler 時間，stop＝停留 ÷ 移動；取 o.cal 那條，否則第一條；S.cal＝"none" 關閉；k 不在 0.5–3 不用）；loadData() L1080–1099 的時間順序：手填 → 分段時間總時間 → 估（Tobler 時間 × k ×（1＋stop），hsrc＝"est"）→ 無；回傳 L.cal；calNote() L2196–2201 寫在步速選單下；HTML #ldCal L330、#ldCalNote；路況選單在 renderPacks() 各列（data-terr，change 監聽 L2732），步速選單 change L2733；S.cal 與各路線 o.terr、o.cal 隨專案存。
+- 男女（V26，Shainy 18:56）：loadData() 每條路線算男 x.m、女 x.f（活動 e、靜息 rest、合計 tot；做功 w 與時間 hrs 共用，活動只差在扣掉的基礎代謝）；L.bmr＝{ m, f }（每小時大卡）；totShown(q) 的 q 是單一性別；buildLoadDoc() 熱量欄男、女各一塊（合計、長條含靜息斜線與基準刻度、「活動＋靜息」一行），列高至少 78；whoTxt() 寫「男女分列」；負荷表收起列「男 …／女 … 大卡」；性別選單、S.sex、sexKey() 已刪。
+- 剖面編輯：drawEdit() L2254–2319、edWire() L2392–2481
+- 儲存：saveState() L2592–2595、loadState() L2596–2606（S.body 體重、S.age 年齡層、S.cal 步速校正（V26），都是字串；性別選項 V26 起取消；各路線 o.pack、o.hrs、o.cmp、o.terr、o.cal 隨專案存）
+- 分享短連結（L2794–3049）：與步程試算同構
 
 ### 3. 上山籌碼評估：Leveraged-Outdoor-Strategy
 
