@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-13 19:31：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較分支 pace-v26（V26，PR #10 commit 42b80a0，建在 V25 分支 tabs〔PR #9 99a87bb〕之上，兩個都待 Shainy 合併，先 #9 後 #10；合併後即為 main），行號以 acorn 解析函數範圍，由 V25 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V26（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-13 20:02：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較分支 pace-v26（V26，PR #10 commit 2121905，建在 V25 分支 tabs〔PR #9 99a87bb〕之上，兩個都待 Shainy 合併，先 #9 後 #10；合併後即為 main），行號以 acorn 解析函數範圍，由 V25 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V26（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -59,7 +59,7 @@
 - 分頁（V25）：HTML #tabBar L278–282（右欄第一個元素，三顆 role=tab：routes／card／load，aria-controls 指 routeCard／prevCard／loadCard）；CSS L117–136（980 px 以上是右欄上方切換、路線鈕隱藏；以下是固定底部分頁列 56 px＋1 px 線，各分頁用 body 的 tab-routes／tab-card／tab-load 隱藏其他區塊）與手機直式 #editCard 停靠在分頁列上（bottom 57 px，L215）；切換程式 L2815–2831（cur 預設 routes，寬螢幕時 routes 對應 card；切換後送 resize 讓預覽與編輯圖依新寬度重畫；手機切換捲回頂端）；負荷頁各路線是 details.pk 一列（renderPacks() 輸出，LDOPEN L2201 記住展開，toggle 監聽 L2782，清空路線時一併清掉），收起時 .pk-v 顯示爬升做功與熱量、.pk-m 顯示背重與時間（drawLoad() 填入）；loadFileName() 的「負荷比較」先換底線，檔名維持 Load_comparison。
 - 步速（V26）：TERR_ETA／TERR_KEYS／TERR_TXT L990（路況與 η，同步程試算 TRAIL_ETA）、toblerMs() L991（Tobler 1993，水平速度 m/s）、paceFn() L992–999（每 20 m 依坡度給 Tobler 時間 × k；η 先取分段時間各段，否則路線的 o.terr；分段時間標搭車的段回 null）、calCand() L1000（分段時間帶實走時間的路線）、calOf() L1001–1009（校正：k＝實走移動時間 ÷ 同樣各段的 Tobler 時間，stop＝停留 ÷ 移動；取 o.cal 那條，否則第一條；S.cal＝"none" 關閉；k 不在 0.5–3 不用）；loadData() L1085–1105 的時間順序：手填 → 分段時間總時間 → 估（Tobler 時間 × k ×（1＋stop），hsrc＝"est"）→ 無；回傳 L.cal；calNote() L2244–2249 寫在步速選單下；HTML #ldCal L330、#ldCalNote；路況選單在 renderPacks() 各列（data-terr，change 監聽 L2780），步速選單 change L2781；S.cal 與各路線 o.terr、o.cal 隨專案存。
 - 男女（V26，Shainy 18:56）：loadData() 每條路線算男 x.m、女 x.f（活動 e、靜息 rest、合計 tot；做功 w 與時間 hrs 共用，活動只差在扣掉的基礎代謝）；L.bmr＝{ m, f }（每小時大卡）；totShown(q) 的 q 是單一性別；buildLoadDoc() 熱量欄男、女各一塊（合計、長條含靜息斜線與基準刻度、「活動＋靜息」一行），列高至少 78；whoTxt() 寫「男女分列」；負荷表收起列「男 …／女 … 大卡」；性別選單、S.sex、sexKey() 已刪。
-- 每公里／每小時（V26，Shainy 19:15）：effortOf() L1050–1071 另回傳 d（有步速的水平公尺數，與 t 同一批步）；loadData() L1085–1105 每性別加 pkm（活動 ÷ 步行 km）與 phr（活動 ÷ 行進小時，不含休息）；buildLoadDoc() 在表格之後、海拔 3,000 m 之前加一段（PR 為有值的路線；男／女每行標一次，每公里、每小時各一條長條與數值，刻度為基準路線的下端值），註腳與說明各一段。loadScale() L2220：超過 1,600 萬像素時整張等比縮小，說明已寫明；七條路線中文長圖 2,028 × 7,890 px（245 dpi）。
+- 每公里／每小時（V26，Shainy 19:15）：effortOf() L1050–1071 另回傳 d（有步速的水平公尺數，與 t 同一批步）；loadData() L1085–1105 每性別加 pkm（活動 ÷ 步行 km）與 phr（活動 ÷ 行進小時，不含休息）；buildLoadDoc() 在表格之後、海拔 3,000 m 之前加一段（PR 為有值的路線；男／女每行標一次，每公里、每小時各一條長條與數值，刻度為基準路線的下端值；欄頭副標寫單位：男／女，不含靜息、大卡／km、大卡／小時・不含休息時間，不用「÷」），註腳與說明各一段。loadScale() L2220：超過 1,600 萬像素時整張等比縮小，說明已寫明；七條路線中文長圖 2,028 × 7,890 px（245 dpi）。
 - 剖面編輯：drawEdit() L2302–2367、edWire() L2440–2529
 - 儲存：saveState() L2640–2643、loadState() L2644–2654（S.body 體重、S.age 年齡層、S.cal 步速校正（V26），都是字串；性別選項 V26 起取消；各路線 o.pack、o.hrs、o.cmp、o.terr、o.cal 隨專案存）
 - 分享短連結（L2842–3097）：與步程試算同構
