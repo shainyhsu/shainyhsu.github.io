@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-14 06:58：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較分支 v27-energy-only（PR #12 commit 6c00dd7，建在 main 12f7f89 之上，含 V27 年齡處理（依坡度），待合併；行號依 6c00dd7），行號以 acorn 解析函數範圍，由 0cf3da8 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V26、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-14 06:40：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較 main dfdbae0（PR #12 2026-12-14 06:38 合併，V27，含年齡依坡度；index.html 與 6c00dd7 相同，行號依此），行號以 acorn 解析函數範圍，由 0cf3da8 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V27、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
