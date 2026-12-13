@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-13 13:40，步程試算分支 trail-json（V130，PR #43 commit fee4973）與路線剖面比較分支 load-card（V24，PR #7 commit 3264391），都待 Shainy 合併、合併後即為 main；行號以 acorn 解析函數範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130（待合併）、路線剖面比較 V24（待合併）、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-13 14:06 main：步程試算 PR #43 合併 3068724（V130）、路線剖面比較 PR #7 合併 f5b89ca（V24），兩頁 index.html 與核對時的分支相同，行號以 acorn 解析函數範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V24、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -10,8 +10,8 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,753） | V130（待合併） |
-| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,939） | V24（待合併） |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,753） | V130 |
+| Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（2,939） | V24 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
 
@@ -77,7 +77,7 @@
 
 ## 四、單向資料流契約（Standard TrailJSON）
 
-- v1 已實作（2026-12-13，待合併）：步程試算 toTrailJSON()／saveTrail() 輸出，路線剖面比較 trailParse() 讀入。檔名 `<路線>.trail.json`，內容 `{ format: "TrailJSON", version: 1, app: "class-hiking-calculator", name, fileName, summary, segments }`。
+- v1 已實作（2026-12-13 14:06 合併上線，步程試算 V130、路線剖面比較 V24）：步程試算 toTrailJSON()／saveTrail() 輸出，路線剖面比較 trailParse() 讀入。檔名 `<路線>.trail.json`，內容 `{ format: "TrailJSON", version: 1, app: "class-hiking-calculator", name, fileName, summary, segments }`。
 - segments：模型 20 m 格點的每一步一段 `{ segmentId, fromKm, distKm, elevGainM, elevLossM, gradePct, terrain, terrainFactor, estMinutes, stopMinutes }`。gradePct 以實際距離（xr）算；terrain 為 trail／root／mud／road；terrainFactor η：林道 1.0、一般步道 1.1、樹根岩塊 1.5、泥濘草徑 1.6（TRAIL_ETA，Shainy 2026-12-13 指定）；estMinutes＝模型移動分鐘；stopMinutes＝短休攤在移動時間上，加上落在該段的中途檢查點停留。搭車路段加 `ride: true`。路線上載入實走紀錄時，走過的每段另附 `walkMinutes`、`walkStopMinutes`。
 - summary：`{ totalDist, realDist, totalGain, totalLoss, maxSlope, movingMinutes, stopMinutes, estTotalTime }`（km、m、%、分鐘），有實走紀錄時另附 `walkMovingMinutes`、`walkStopMinutes`；estTotalTime＝時間表最後抵達－第一站出發。
 - 目標欄位尚未實作：weatherFactor、loadFactor（雨天與背重已折進 estMinutes，未拆出）、fatigueIndex（疲勞池已於 v58 移除，須 Shainy 先定義）。
