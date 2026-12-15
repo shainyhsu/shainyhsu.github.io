@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-15 22:30：步程試算 V131 分支 v131-save-walk-record（PR #44，e7b08b8；合併後改記合併 commit），行號由 3068724 以 difflib 對應，有函數名的改 acorn 範圍。2026-12-14 08:52：路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V131、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-15 23:00：步程試算 V131（PR #44，合併前的分支 v131-save-walk-record），行號由 3068724 以 difflib 對應，有函數名的改 acorn 範圍。2026-12-14 08:52：路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V131、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -10,7 +10,7 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,831） | V131 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,833） | V131 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,109） | V28 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V20 |
@@ -45,8 +45,8 @@
 - 圖卡與匯出：buildPicDoc0() L4502–4848、makePictures() L4864–4877、sharePicture() L5056–5071、buildGpx() L4978–5024、jpgSize() L5073–5082、pdfOfJpgs() L5083–5107、sharePdf() L5108–5127（V129：同樣的 A4 頁面合成一個 PDF，每頁 JPG 原樣放入、不重新壓縮；手機分享、電腦下載）、walkSteps() L5037–5048（V130：實走紀錄疊在本路線時，每 20 m 的實際移動與停留分鐘，扣掉停留與斷訊）、saveTrail() L5049–5055（V130：按鈕 btnTrail「下載分段時間」存 <路線>.trail.json）
 - 儲存：save() L2377–2396、packAct() L2399–2409、unpackAct() L2410–2418、keepAct() L2419–2430、actKeep() L2431–2434、loadSaved() L2498–2522（localStorage；V131：實走紀錄另存 ctp.v45.act，只在紀錄換了才寫，主狀態記 actRef、actTitle；存不下時計畫優先、狀態列明說；init() 內還原，連結或檔案帶來的只留一份）
 - 事件綁定：bind() L5323–6153（831 行，只讀需要的片段）、init() L6422–6498
-- 3D 地形環繞（V124，L6155–6420）：loadML() L6161（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6174（V125：不含整點與每公里點）、topoXY() L6204（點位依時間表高度自行投影，不用 Marker）、topoSides() L6229（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6290、topoPlay() L6340、topoBind() L6385、topoAuto() L6414（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6792、home() L6635（以檔案開啟時改用公開網址）
-- 分享短連結（L6511–6828）：seal() L6573–6577、unseal() L6578–6582、postPart() L6609–6615（V131：斷線重送，共 3 次）、shortLink() L6616–6633（V131：核對 10 次＋每多一段 3 次）、stHash() L6645–6651（V131：案號雜湊，實走紀錄每筆只算一次）、link() L6770–6785、longOf() L6787–6791、longNote() L6795–6800（V131：完整連結放進實走紀錄會超過 4,800 字就不帶紀錄並說明）
+- 3D 地形環繞（V124，L6155–6420）：loadML() L6161（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6174（V125：不含整點與每公里點）、topoXY() L6204（點位依時間表高度自行投影，不用 Marker）、topoSides() L6229（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6290、topoPlay() L6340、topoBind() L6385、topoAuto() L6414（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6794、home() L6637（以檔案開啟時改用公開網址）
+- 分享短連結（L6511–6830）：packPts() L6522–6535、unpackPts() L6536–6549（V131：連結座標 0.0000001°、高度 0.01 m，多的一位另存 _pf，V131 前的頁面只讀 _pk）、seal() L6575–6579、unseal() L6580–6584、postPart() L6611–6617（V131：斷線重送，共 3 次）、shortLink() L6618–6635（V131：核對 10 次＋每多一段 3 次）、stHash() L6647–6653（V131：案號雜湊，實走紀錄每筆只算一次）、link() L6772–6787、longOf() L6789–6793、longNote() L6797–6802（V131：完整連結放進實走紀錄會超過 4,800 字就不帶紀錄並說明）
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
