@@ -1,7 +1,7 @@
 # 00_INTERFACE_CONTRACT.md（生態系黑盒契約與選擇性讀取索引）
 
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
-- 索引核對：2026-12-14 08:52：步程試算同 14:06 main（PR #43 合併 3068724，V130）；路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V130、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-15 22:30：步程試算 V131 分支 v131-save-walk-record（PR #44，e7b08b8；合併後改記合併 commit），行號由 3068724 以 difflib 對應，有函數名的改 acorn 範圍。2026-12-14 08:52：路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V131、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -10,10 +10,10 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,753） | V130 |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（6,831） | V131 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,109） | V28 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
-| BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V19 |
+| BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V20 |
 
 頁面網址一律為 https://shainyhsu.github.io/<repo>/。
 
@@ -24,29 +24,29 @@
 ### 1. 步程試算：class-hiking-calculator/index.html
 
 回歸測試：tests/dirty-gpx.test.js（依函式標記從 index.html 抽出 CORE、vehicleInfo、rideGaps、actGrid–actPick，不依行號）。
-核心模組 CORE（L983–2257）：`var CORE = (function () {…})()`，L2257 為 `module.exports = CORE`。抽出 L980–2257 即可用 Node `require` 測試，不需瀏覽器。
+核心模組 CORE（L984–2258）：`var CORE = (function () {…})()`，L2258 為 `module.exports = CORE`。抽出 L981–2258 即可用 Node `require` 測試，不需瀏覽器。
 
-- 軌跡解析：parseTrackText() L1034–1094 → buildTrack() L1097–1111、buildTrackRaw() L1145–1180、cleanElevationByDistance() L1116–1123
-- 參數：DEFAULTS 物件 L1406 起（Tobler 與 DIN 33466 各半、bodyKg 50）
-- 分段：normSections() L1637–1654、secAt() L1655–1658、secTerr() L1635、secHeavy() L1636
-- 速度：tobler() L1667、lightHours() L1670–1678（Pandolf 1977 輕裝換算）、kayPace() L1682–1686（跑步）、runHours() L1688–1707、stepHours() L1718–1762、refSpeeds() L1765–1771、stretchHours() L1773–1786
-- 主模型：runModelV3() L1789–1841 → applyBuffer() L1859–1869（短休）→ scheduleV3() L1876–1887；clockAtV3() L1888–1896、rainAtV3() L1871–1875
-- 分段時間 TrailJSON（V130，§四 v1）：TRAIL_ETA L1899（路況 η）、toTrailJSON() L1900–1925（每 20 m 一段：距離、高度、坡度、路況、η、預計移動與停留分鐘；walk(i) 給實走分鐘），CORE 回傳物件含兩者
-- 勞侖茲：extractLorentzSamples() L1494–1528、normLorentzSamples() L1534–1555、fitLorentz() L1557–1594（Gauss-Newton；樣本 <20 回傳 null）
-- 過去紀錄校準：countHeightJumps() L1946–1957、settleStart() L1961–1981、timeGrid() L1982–2116、matchRoute() L2130–2183、calibrate() L2188–2239
+- 軌跡解析：parseTrackText() L1035–1095 → buildTrack() L1098–1112、buildTrackRaw() L1146–1181、cleanElevationByDistance() L1117–1124
+- 參數：DEFAULTS 物件 L1407 起（Tobler 與 DIN 33466 各半、bodyKg 50）
+- 分段：normSections() L1638–1655、secAt() L1656–1659、secTerr() L1636、secHeavy() L1637
+- 速度：tobler() L1668、lightHours() L1671–1679（Pandolf 1977 輕裝換算）、kayPace() L1683–1687（跑步）、runHours() L1689–1708、stepHours() L1719–1763、refSpeeds() L1766–1772、stretchHours() L1774–1787
+- 主模型：runModelV3() L1790–1842 → applyBuffer() L1860–1870（短休）→ scheduleV3() L1877–1888；clockAtV3() L1889–1897、rainAtV3() L1872–1876
+- 分段時間 TrailJSON（V130，§四 v1）：TRAIL_ETA L1900（路況 η）、toTrailJSON() L1901–1926（每 20 m 一段：距離、高度、坡度、路況、η、預計移動與停留分鐘；walk(i) 給實走分鐘），CORE 回傳物件含兩者
+- 勞侖茲：extractLorentzSamples() L1495–1529、normLorentzSamples() L1535–1556、fitLorentz() L1558–1595（Gauss-Newton；樣本 <20 回傳 null）
+- 過去紀錄校準：countHeightJumps() L1947–1958、settleStart() L1962–1982、timeGrid() L1983–2117、matchRoute() L2131–2184、calibrate() L2189–2240
 
-頁面層（L2260–6453）：
+頁面層（L2261–6510）：
 
-- 載入檔案：handleFile() L5163–5199（V118：中途車程變搭車路段）、vehicleInfo() L2633–2681、rideSecs() L2685–2695、readKmz() L5156–5162、applyInputs() L5119–5135
-- 實走紀錄分析：actGrid() L4093–4099、actParts() L4101–4114、actOnRoute() L4115–4123（V121：在路線 80 m 內實際往前走的長度）、actPick() L4124–4142、actWhen() L4143–4146（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4147–4158（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4172–4277、actView() L4279–4343、renderAct() L4363–4385、handleActFile() L4413–4426
-- 單筆校準框：renderCal() L2916–2982、calBrk() L2983–3023（V113：小休、大休改用實走分析單獨讀這筆紀錄；有「只算其中一段」時只算該段）
-- 過去 GPX 擬合（bind() 內）：histAdd() L5743–5770、histBrk() L5779–5785、histTeam() L5803–5811、histDone() L5814–5868
-- 畫面：renderNow() L3157–3192、renderSections() L3281–3338、renderSummary() L3341–3381、walkStats() L2587–2599（V118：距離、爬升只算步行）、renderProfile() L3495–3669、renderTable() L3681–3705；renderThumb3d() L3421（V126：規劃頁剖面縮圖下的靜態 3D 縮圖，不載入地圖；點一下到匯出頁播放環繞）
-- 圖卡與匯出：buildPicDoc0() L4454–4800、makePictures() L4816–4829、sharePicture() L5008–5023、buildGpx() L4930–4976、jpgSize() L5025–5034、pdfOfJpgs() L5035–5059、sharePdf() L5060–5079（V129：同樣的 A4 頁面合成一個 PDF，每頁 JPG 原樣放入、不重新壓縮；手機分享、電腦下載）、walkSteps() L4989–5000（V130：實走紀錄疊在本路線時，每 20 m 的實際移動與停留分鐘，扣掉停留與斷訊）、saveTrail() L5001–5007（V130：按鈕 btnTrail「下載分段時間」存 <路線>.trail.json）
-- 儲存：save() L2376–2387、loadSaved() L2451–2475（localStorage）
-- 事件綁定：bind() L5275–6105（831 行，只讀需要的片段）、init() L6374–6441
-- 3D 地形環繞（V124，L6107–6372）：loadML() L6113（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6126（V125：不含整點與每公里點）、topoXY() L6156（點位依時間表高度自行投影，不用 Marker）、topoSides() L6181（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6242、topoPlay() L6292、topoBind() L6337、topoAuto() L6366（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6719、home() L6575（以檔案開啟時改用公開網址）
-- 分享短連結（L6454–6750）：seal() L6516–6520、unseal() L6521–6525、shortLink() L6556–6573
+- 載入檔案：handleFile() L5211–5247（V118：中途車程變搭車路段）、vehicleInfo() L2680–2728、rideSecs() L2732–2742、readKmz() L5204–5210、applyInputs() L5167–5183
+- 實走紀錄分析：actGrid() L4140–4146、actParts() L4148–4161、actOnRoute() L4162–4170（V121：在路線 80 m 內實際往前走的長度）、actPick() L4171–4189、actWhen() L4190–4193（V119：跨日或多段的實走紀錄自動選和路線對得最好的一段；V120：有一段對得到就不用整份）、rideGaps() L4194–4205（V115：車程當紀錄中斷，V118 起校準也用）、actData() L4219–4324、actView() L4326–4390、renderAct() L4410–4433、handleActFile() L4461–4474
+- 單筆校準框：renderCal() L2963–3029、calBrk() L3030–3070（V113：小休、大休改用實走分析單獨讀這筆紀錄；有「只算其中一段」時只算該段）
+- 過去 GPX 擬合（bind() 內）：histAdd() L5791–5818、histBrk() L5827–5833、histTeam() L5851–5859、histDone() L5862–5916
+- 畫面：renderNow() L3204–3239、renderSections() L3328–3385、renderSummary() L3388–3428、walkStats() L2634–2646（V118：距離、爬升只算步行）、renderProfile() L3542–3716、renderTable() L3728–3752；renderThumb3d() L3468（V126：規劃頁剖面縮圖下的靜態 3D 縮圖，不載入地圖；點一下到匯出頁播放環繞）
+- 圖卡與匯出：buildPicDoc0() L4502–4848、makePictures() L4864–4877、sharePicture() L5056–5071、buildGpx() L4978–5024、jpgSize() L5073–5082、pdfOfJpgs() L5083–5107、sharePdf() L5108–5127（V129：同樣的 A4 頁面合成一個 PDF，每頁 JPG 原樣放入、不重新壓縮；手機分享、電腦下載）、walkSteps() L5037–5048（V130：實走紀錄疊在本路線時，每 20 m 的實際移動與停留分鐘，扣掉停留與斷訊）、saveTrail() L5049–5055（V130：按鈕 btnTrail「下載分段時間」存 <路線>.trail.json）
+- 儲存：save() L2377–2396、packAct() L2399–2409、unpackAct() L2410–2418、keepAct() L2419–2430、actKeep() L2431–2434、loadSaved() L2498–2522（localStorage；V131：實走紀錄另存 ctp.v45.act，只在紀錄換了才寫，主狀態記 actRef、actTitle；存不下時計畫優先、狀態列明說；init() 內還原，連結或檔案帶來的只留一份）
+- 事件綁定：bind() L5323–6153（831 行，只讀需要的片段）、init() L6422–6498
+- 3D 地形環繞（V124，L6155–6420）：loadML() L6161（MapLibre 5.24.1，首次播放才載入，SRI）、topoData() L6174（V125：不含整點與每公里點）、topoXY() L6204（點位依時間表高度自行投影，不用 Marker）、topoSides() L6229（V126：標籤分左右兩欄，每欄一段連續編號，每格選連線交叉最少的分段、左右與上下方向；標籤半透明，顯示抵達時間與高度）、topoFit() L6290、topoPlay() L6340、topoBind() L6385、topoAuto() L6414（#3d 連結自動播放）；分享 3D 連結 link3d() 在 L6792、home() L6635（以檔案開啟時改用公開網址）
+- 分享短連結（L6511–6828）：seal() L6573–6577、unseal() L6578–6582、postPart() L6609–6615（V131：斷線重送，共 3 次）、shortLink() L6616–6633（V131：核對 10 次＋每多一段 3 次）、stHash() L6645–6651（V131：案號雜湊，實走紀錄每筆只算一次）、link() L6770–6785、longOf() L6787–6791、longNote() L6795–6800（V131：完整連結放進實走紀錄會超過 4,800 字就不帶紀錄並說明）
 
 ### 2. 路線剖面比較：multi-route-profile-comparison/index.html
 
