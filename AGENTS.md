@@ -29,6 +29,6 @@ Instructions for coding agents (Claude, Codex, Gemini, Cursor and others) workin
 ## Repo conventions
 
 - Talk to Shainy in Traditional Chinese (Taiwan usage). Page text and commit messages follow each repo.
-- Each update of a page is one version: add a line to the README "Version history" and to CHANGELOG.md (`V<n> | YYYY-MM-DD HH:MM | one short line`, Taiwan time, UTC+8).
-- Work on a branch and open a pull request; merge it only when Shainy asks.
+- Each update of a page is one version: add a line to the README "Version history" and to CHANGELOG.md (`V<n> | YYYY-MM-DD HH:MM | one short line`, Taiwan time, UTC+8). A fix to a version that is already live stays in that version: no new line; rewrite that version's line in both files and set its time to the minute the fix is merged.
+- Work on a branch and open a pull request. When the change is done and the checks pass, merge it and put it live without waiting to be asked: Shainy can only see a change once it is live, uses it there and reports what to fix (Shainy 2026-12-16). Never push to main directly, never force-push.
 - Line numbers drift between versions. Trust function names, and update the index in 00 when you change a page.
