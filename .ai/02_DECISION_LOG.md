@@ -49,9 +49,13 @@
 - [程式碼] 擱置 JS 壓縮／混淆。
 - [版本行] 只給開發者看的改動（測試、CI）不加版本行；使用者看得到的改動才加，跨 repo 改動也一樣（Shainy 2026-12-05 21:26 選 1）。〔已核對：2026-11-28 髒資料測試 PR #29；2026-12-05 CI 各 PR〕
 
-- [3D] 羅盤置中置頂、只標 N（指針紅北灰南，半透明白底）；地圖縮放與標籤讓出上方帶狀區給它，羅盤不移動（Shainy 2026-12-16 08:13「羅盤很醜。羅盤置中置頂。羅盤只標N。」）。[Unverified]〔已核對：topoRose()、topoFit()、topoSides()，PR #45〕
+- [3D] 羅盤置中置頂、只標 N；地圖縮放與標籤讓出上方帶狀區給它，羅盤不移動（Shainy 2026-12-16 08:13「羅盤很醜。羅盤置中置頂。羅盤只標N。」）。11:50 起改成棕色復古羅盤花（Shainy「羅盤有夠醜，換如附件。」附件是 Dreamstime 浮水印圖庫圖：照風格原創繪製，不描、不用圖庫圖；八方位只畫花、字只有 N）。[Unverified]〔已核對：topoRose()、topoFit()、topoSides()，PR #45 4232c7d〕
 
 - [3D] 離線地圖走 C：從官方魯地圖檔自己切區、放進 repo 由 GitHub Pages 提供（同網域）；准 sw.js 當單一頁面檔規則的例外（Shainy 2026-12-16 10:29「準。做C的立體離線地圖，Ruby之前已在fb公開說都同意。」）。用官方 PMTiles（向量）與官方樣式的地面圖層（不含文字與圖示），下載遵守魯地圖對 App 的規則：不收費、標魯地圖並連 https://rudymap.tw、只經 https://rudymap.tw 下載、User-Agent 帶工具名、先 HEAD 再每檔 GET 一次。[Unverified]〔已核對：rmPrep()、topoStyle()、.github/workflows/rudymap.yml，PR #45〕
+
+- [授權] 魯地圖 README「給 App 開發者」原文：「魯地圖歡迎 App 使用，免費或收費、有沒有廣告都可以，只要遵守以下幾點：」（不透過下載魯地圖收費、標示魯地圖並連到 https://rudymap.tw、經 rudymap.tw 下載、User-Agent 帶 App 名）；地圖授權為 BSD 式，可商用，改作品要用不同圖名、不得用 Rudy Chung 之名背書。所以頁面上叫「步程試算 3D 底圖」（改作自魯地圖），離線地圖下載永遠免費。官方 PMTiles 樣式與 sprite 附 Elevate theme 授權（CC BY-NC-SA 3.0），收費版要換掉或取得授權（Shainy 2026-12-16 11:50「我將來要收費」；處理方式待 Q13）。〔已核對：taiwan-topo README、docs/shared/site.toml [license]、styles/mapsforge_style/License.txt、mk/pmtiles.mk〕
+
+- [離線] sw.js 規則（V132）：頁面網路優先、4 秒逾時用快取；manifest 網路優先；其他 rudymap 檔、CDN 函式庫與地形圖磚快取優先，.pmtiles 的 Range 從快取整檔切片；cache: 'no-store' 一律直通網路（下載與檢查新版靠它）。每區一個快取 rm-<區>-<時間>，新的一份完整寫好才刪舊份；什麼都不自動存，只有頁面本身。〔已核對：sw.js、offSave()，PR #45 4232c7d〕
 
 ## 二、失敗死胡同（Dead Ends：接手 LLM 禁止重複嘗試）
 
@@ -78,4 +82,6 @@
 - [Dead End 20｜羅盤沿邊緣找空位、標 NESW] 2026-12-16 V132 第一版：12 個邊緣位置輪流找空位，四個字母依透視不等距排列。Shainy 08:13 嫌醜，改為置中置頂只標 N；不要再讓羅盤跑位或加回 E、S、W。
 - [Dead End 21｜標籤欄一律讓出羅盤帶狀區] 2026-12-16 V132 第二版 5178143：兩欄標籤都從帶狀區下緣排起，可用高度少 50–56 px，手機上 25 個點位的路線因此改成單行，標籤壓到圖釘。75e0d9b 改成只有伸到羅盤下方的那一欄讓位，單行／雙行回到與 V131 相同；不要再讓所有欄一起讓位。
 - [Dead End 22｜官方樣式的縮放分帶直接用在傾斜 3D] 2026-12-16 V132：魯地圖官方樣式每級縮放各有一組圖層（minzoom/maxzoom 分帶）。MapLibre 建圖磚的要素用圖磚的縮放、決定圖層顯不顯示用地圖的縮放，平面地圖兩者相同；傾斜時近處圖磚比地圖縮放細，它那一帶的圖層被藏，近處地面只剩背景色、水系與道路。先以為缺 z14 資料，加了 z14 沒修好；解法是把每層的分帶改寫進 filter 的 ["zoom"]（圖磚縮放），刪掉圖層的 minzoom/maxzoom（rudymap.py tile_zoom()）。
+- [Dead End 23｜有 sw.js 時用 page.route／ctx.route 攔截測試] 2026-12-16 V132：sw.js 自己發出的 fetch 不經 Playwright 的路由，攔截式測試會變成真的上網（地形圖磚失敗、畫面變平），結果不能用。攔截式測試一律 new_context(service_workers='block')；測離線要用真的本機伺服器加 Chrome --host-resolver-rules，不攔截。
+- [Dead End 24｜摘要授權時只列條件] 2026-12-16 Claude 10:29 回覆列了魯地圖的四條規則，漏掉前一句「免費或收費、有沒有廣告都可以」，Shainy 11:50 糾正。摘要授權要先寫允許什麼，再寫條件，原文引句照抄。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
