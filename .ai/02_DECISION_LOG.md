@@ -91,4 +91,5 @@
 - [Dead End 23｜有 sw.js 時用 page.route／ctx.route 攔截測試] 2026-12-16 V132：sw.js 自己發出的 fetch 不經 Playwright 的路由，攔截式測試會變成真的上網（地形圖磚失敗、畫面變平），結果不能用。攔截式測試一律 new_context(service_workers='block')；測離線要用真的本機伺服器加 Chrome --host-resolver-rules，不攔截。
 - [Dead End 24｜摘要授權時只列條件] 2026-12-16 Claude 10:29 回覆列了魯地圖的四條規則，漏掉前一句「免費或收費、有沒有廣告都可以」，Shainy 11:50 糾正。摘要授權要先寫允許什麼，再寫條件，原文引句照抄。
 - [Dead End 26｜把「做C的立體離線地圖」做成讓現有 3D 環繞圖離線] 2026-12-16 10:29 Shainy 說「準。做C的立體離線地圖」，Claude 把 3D 環繞圖改成區內用魯地圖、可下載離線（PR #45）；17:18 Shainy：「功能正常，但不是我要的，原有3d路線環繞圖無須更改，而是要新增一個可供實際導航的離線3d路線地圖」。開工前用選項確認是改現有元件還是新增一個，「X 的 Y」這類說法先問指哪個元件。
+- [Dead End 27｜導航圖讓 MapLibre 自己把地圖中心貼地（centerClampedToGround）再用 easeTo 跟著走] 2026-12-16 V133：縮放超過地形圖塊最細一級（12）時，MapLibre 每一幀用放大的圖塊讀中心高度，陡坡上和它畫出的地形（queryTerrainElevation）差到 420 m，鏡頭鑽進山裡、定位點跑到畫面上方。改成地圖關掉 centerClampedToGround，每幀 jumpTo 帶 elevation＝腳下的 queryTerrainElevation（同 V128 環繞圖的做法）。另：逐幀趨近的步長要依時間算，依幀數算在慢的手機上會走很久。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
