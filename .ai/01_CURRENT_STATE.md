@@ -1,6 +1,6 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-16 08:50（台灣時間）
+- 最後更新：2026-12-16 09:02（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
@@ -155,5 +155,5 @@
 - 已修改檔案（2026-12-14 08:35，08:49 已合併）：multi-route-profile-comparison index.html（4dcd72c，3,109 行：年齡選單改成數字框 #ldAge（整數 3–99）與提示；S.ageY 取代 S.age；AGE_F 改成逐歲四點，新增 AGE_OLD、ageYears()、ageRow()、facTxt()、ageNote()，ageFac() 四點，ageKey() 由年齡給 Schofield 年齡層；whoTxt() 印年齡；loadData() 回傳 ageF、age；圖卡註記改用 ageNote()；loadState() 舊年齡層轉年齡；syncInputs()；input、change 監聽；說明年齡段改寫、出處加 5 篇（共 16）；EN）、README.md（功能、步驟 5、V28）、CHANGELOG.md（V28，08:35），PR #13；00 第 2 節由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍並核對（86 項，0 錯）；02 加決策一條、Dead End 18。
 - 已合併（Shainy 2026-12-14 08:47「合併」）：路線剖面比較 PR #13 08:49 合併 9b5ed0d（版本行 V28 改為 08:49 的 commit c603535，與合併同一分鐘）；合併前 main 仍是 dfdbae0，c603535 的 Checks 通過才合併；合併後 main 的 Checks 與 pages build and deployment 都成功（08:50），線上頁含 ageYears() 與年齡數字框（min 3、max 99）；本 .ai PR #27 隨後合併。
 - 已修改檔案（2026-12-15，PR #44，22:55 合併上線 f05ea7e，版本行 22:55 的 commit 9822ce4 與合併同一分鐘；合併前 main 仍是 3068724，9822ce4 的 Checks 通過才合併；合併後 main 的 Checks 與 pages 部署通過，線上 index.html 與合併版逐位元組相同）：class-hiking-calculator index.html（V131，6,833 行：save() 改成 writeMain＋計畫優先；新增 packAct()、unpackAct()、keepAct()、actKeep()；SAVEKIT_HOOK.get 加 act、hold 讓出 ctp.v45.act、clear 清掉它；renderAct() 三句去掉「只留在這個視窗」並接 actKeep()；init() 還原；實走圖標題輸入即存；存檔工具 packPts()／unpackPts() 加 _pf 一位、postPart() 重送、shortLink() 核對次數、stHash()、longOf()、longNote()；說明一句與 EN）、README.md（刪「nothing is uploaded to a server」、V131 版本行）、CHANGELOG.md；00 的步程試算行號依 V131 重算（difflib＋acorn），file2md 版本更正為 V20。
-- 已修改檔案（2026-12-16，PR #45 draft，未合併，分支 v132-3d-compass 5178143）：class-hiking-calculator index.html（V132：新增 roseSize()、topoRose()；topoSides() 標籤從羅盤帶狀區下緣排起、穿過羅盤的連線算交叉，結尾呼叫 topoRose()；topoFit() 讓羅盤下方的路線與圖釘留在帶狀區以下；topoPins() 圖層加羅盤 SVG；CSS 一行）、README.md、CHANGELOG.md；00 的步程試算行號依分支重算（6,886 行）。〔Chromium 實測，本機 MapLibre 5.24.1 與自製圖磚，傾斜用頁面的切換鈕觸發重新縮放〕平坦地形：傾斜 0／45／60／75° × 每 15°（60° 每 5°），指針與 map.project 差 ≤0.05°，N ≤0.47°；平坦與起伏地形各 864 幀：0 次淡化、0 重疊、最近 15 px、無標籤被藏；和 V131 比：縮放只在 0° 寬框變小（範例 7.7%、合成 0.9%），手機框 25 點的合成路線標籤改成單行；每幀多 1–2.3 ms（無頭模式）。
+- 已修改檔案（2026-12-16，PR #45 draft，未合併，分支 v132-3d-compass 75e0d9b）：class-hiking-calculator index.html（V132：新增 roseSize()、topoRose()；topoSides() 會伸到羅盤下方的那一欄標籤從帶狀區下緣排起（排不下才照 V131 排）、穿過羅盤的連線算交叉，結尾呼叫 topoRose()；topoFit() 讓羅盤下方的路線與圖釘留在帶狀區以下；topoPins() 圖層加羅盤 SVG；CSS 一行）、README.md、CHANGELOG.md；00 的步程試算行號依分支重算（6,892 行）。〔Chromium 實測，本機 MapLibre 5.24.1 與自製圖磚，傾斜用頁面的切換鈕觸發重新縮放〕平坦地形：傾斜 0／45／60／75° × 每 15°（60° 每 5°），指針與 map.project 差 ≤0.05°，N ≤0.47°；平坦與起伏地形各 864 幀：0 次淡化、0 重疊、最近 10.9 px、無標籤被藏；和 V131 比：縮放只在 0° 寬框變小（範例 7.7%、合成 0.9%），標籤單行／雙行與 V131 全部相同；每幀多 1–2.3 ms（無頭模式）。
 - 下一步唯一動作：Shainy 看 PR #45 的新截圖決定合併；看重寫的離線路線地圖評估，決定要不要做、先做哪一步，再選盲點二的選項 1／2／2a。[Unverified] 真機（Pixel、iPhone）尚未實測 V25 分頁、V26–V28 負荷圖卡、V131 與 V132。
