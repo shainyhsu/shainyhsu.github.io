@@ -3,7 +3,7 @@
 - 專案擁有者：Shainy Hsu（https://github.com/shainyhsu，網站 https://shainyhsu.github.io/）
 - 步程試算 rudymap/（V132）：regions.json（各區 fit 框、reach_km 每級縮放要涵蓋的距離、minzoom 10–maxzoom 14）、<區>.pmtiles（官方 MOI_OSM_Taiwan_TOPO_Rudy.pmtiles 依框逐張照抄）、style-3d.json（官方 PMTiles 樣式的地面圖層；去掉文字與圖示；每層的 minzoom/maxzoom 改寫進 filter 的 ["zoom"]）、sprite/、manifest.json（來源版本、各區框、大小、SHA-256）、LICENSE.txt（魯地圖 BSD 式授權全文與資料來源；style-3d.json 與 sprite/ 依官方樣式附的 Elevate theme 授權 CC BY-NC-SA 3.0）。頁面上這張圖叫「步程試算 3D 底圖」（改作自魯地圖），授權要求改作品用不同圖名。產生：.github/workflows/rudymap.yml（改 regions.json、workflow 或 .github/scripts/rudymap.py 時自動跑；只經 https://rudymap.tw 下載，User-Agent 帶工具名，先 HEAD、每檔每次只 GET 一次；結果 commit 回同一分支，只有 build 時間變就不 commit）。
 - 步程試算 sw.js（V132，離線）：repo 根目錄唯一的另一個檔（Shainy 2026-12-16 10:29 准）。導覽到本頁：網路 4 秒內有回應用網路並存一份（page-v1），否則用存的；rudymap/manifest.json：網路優先，斷網用存的；其他 rudymap/ 檔、MapLibre、pmtiles、JSZip、OsmHackTW 地形圖磚：有存就用存的（.pmtiles 的 Range 請求從存的整檔切片回 206），沒有才上網；Google 字型樣式 4 秒沒回就給空樣式；cache: 'no-store' 的請求（下載本身、檢查新版）一律直接上網；收到 'drop' 訊息就丟掉切片用的檔案暫存。
-- 索引核對：2026-12-16 13:15：步程試算分支 v132-3d-compass 4232c7d（PR #45，draft，V132，未合併；行號依此分支，合併前若再改要重算），行號由 5133517 以 difflib 對應，有函數名的改 acorn 範圍。2026-12-14 08:52：路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V132（PR #45 合併後；main 仍是 V131）、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
+- 索引核對：2026-12-16 17:00：步程試算 main 6357ff2（PR #45 2026-12-16 17:00 squash 合併，V132；index.html 與分支 4232c7d 相同，行號依此），行號由 5133517 以 difflib 對應，有函數名的改 acorn 範圍。2026-12-14 08:52：路線剖面比較 main 9b5ed0d（PR #13 2026-12-14 08:49 合併，V28；index.html 與 4dcd72c 相同，行號依此），行號由 dfdbae0 以 difflib 對應後逐條改成 acorn 範圍。上山籌碼評估、總首頁同 2026-12-06 07:08 main（上山籌碼評估 PR #15 9610aed；總首頁 PR #20）。版本：總首頁 V10、步程試算 V132、路線剖面比較 V28、上山籌碼評估 V38；Umami 改動依 Shainy 指示不寫 README、CHANGELOG，也不升版本。
 - 短上下文紅線（SSSM）：單次對話峰值 16K–32K tokens。不整檔貼上大型單檔，一律「函數定位＋局部片段（≤150 行／6,000 字元）」。
 - 行號會隨改版漂移：以函數名稱為準。改版後用 `grep -n "function 名稱" index.html` 重新定位，再更新本索引。
 
@@ -12,7 +12,7 @@
 | 模組 | Repo | 主檔（行數） | 版本 |
 |---|---|---|---|
 | 總首頁（工具清單） | shainyhsu.github.io | index.html（34） | V10 |
-| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（7,056）＋sw.js＋rudymap/ | V132（PR #45 合併後） |
+| Hike Time Estimator & Walk Record Analysis（步程試算 與 實走紀錄分析） | class-hiking-calculator | index.html（7,056）＋sw.js＋rudymap/ | V132 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,109） | V28 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V20 |
