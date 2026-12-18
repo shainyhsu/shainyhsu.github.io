@@ -78,6 +78,10 @@
 
 - [多日行程（V138）] 2026-12-17（Shainy 20:23 交代、20:27 選 AAAA）：一條路線＝一天，各天有自己的日期、出發時間、最晚抵達與各路線設定（路段、點位、整點與切段略過），小休、隊伍速度、模型參數、時區、勞侖茲全行程共用。畫面上那天仍是 T、S，其他天存在 TRIP.days（snapRoute() 加 date、start、deadline、sum、ln），存檔只在 2 天以上才在尾端加 "trip"，所以單日的存檔、連結、檔案、PDF 與 V137 逐位元組相同，舊資料一律當成一天的行程。新增路線不再取代：載入 GPX 用「＋ 加一天」，導航圖用「加為新的一天」；一般「選擇 GPX」與「取代這一天」只換畫面上那天。新的一天＝最後一天日期＋1、出發時間同最後一天。匯出的單日輸出＝V137 的輸出與不含行程的連結；多日輸出＝總覽頁加每天原格式各頁，連結帶全部天數；只有圖片與 PDF 有多日，GPX、分段時間、3D、複製全文只做選取那天（Claude 決定，待確認）。V138 修正（Shainy 2026-12-18 16:22）：不做調換順序（往前／往後一天拿掉），改「複製」：選取那天整份複製成最後一天（日期＝最後一天＋1、出發時間同被複製那天、可復原）。
 - [說明一律收進 ⓘ] 2026-12-18（Shainy 16:22）：Shainy 要所有說明文字收進頁面既有的 ⓘ（.hinfo 按鈕＋.helppanel，點了才展開），不直接顯示在畫面上；新功能的操作說明也照這樣放。回報剛做了什麼的訊息（navSay、tripMsg 等）與即時數值（例如規劃路線的航點數與 km）照常顯示。卡片不必有標題時可拿掉，ⓘ 放卡片右上角。
+- [導航圖地名與字型（V139）] 2026-12-18：導航圖地名標籤（地名、溪流、山名帶高度、步道、道路、步道編號）取自官方魯地圖 PMTiles 樣式（alpha-rudy/taiwan-topo commit 6276e2f 的 styles/pmtiles_style/style.json），由 .github/scripts/labels.py 轉成 rudymap/style-labels.json；字型自架 Noto Sans TC Medium（SIL OFL 1.1，rudymap/glyphs/，只含 charset.txt 的字，256 個 PBF 都有檔、沒字的是空檔，MapLibre 不會遇到 404）。labels.py 刻意不接進每週 rudymap.yml，官方樣式改了才手動重產。〔已核對：rudymap/README.md、labels.py，PR #58〕
+- [sw.js 自動快取字型（V139，改寫 V132「什麼都不自動存，只有頁面本身」）] 2026-12-18：sw.js 現在會自動存 rudymap/style-labels.json（網路優先，存一份）與看過的字型範圍 rudymap/glyphs/（快取優先，沒有才上網並存），都在 glyph-v1；下載離線地圖再存全部 256 個範圍。原因：地名標籤離線也要有字，字型檔小且不隨區域變。其他 rudymap 檔仍照 V132 規則。〔已核對：sw.js glyph()，PR #58〕
+- [地名避開圖釘（V139）] 2026-12-18：navBlk() 在圖釘、點位標籤與你的位置放隱形擋位（不畫出來的 placeholder），MapLibre 的地名標籤碰撞時就避開，不用另寫碰撞；點位可按著名稱拖動。〔已核對：navBlk()，PR #58〕
+- [離線測試方法（V139）] 2026-12-18：真 sw.js、不攔截（Dead End 23），同一個瀏覽器設定檔跨階段；CDN、地形與字型主機用本機 HTTPS 伺服器回應（--host-resolver-rules MAP 主機:443 → 127.0.0.1、--ignore-certificate-errors）。沙盒有 proxy 環境變數，瀏覽器要加 --no-proxy-server 並拿掉 env 的 proxy 變數，否則連不到本機伺服器。〔已核對：work/v139/t4.py〕
 
 ## 二、失敗死胡同（Dead Ends：接手 LLM 禁止重複嘗試）
 
