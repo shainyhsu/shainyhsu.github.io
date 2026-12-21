@@ -87,6 +87,7 @@
 - [導航圖兩指改俯視角度（V139 修正）] 2026-12-18：MapLibre 5.24 的 touchPitch 在任一指第一次移動 2 px 時就決定整個手勢（那一下有一點橫向、或兩指上下排列就整個手勢不算），而且沒有允許清單，兩指平移（1 px 就啟動）一開始它就被擋；手指按在圖釘或標籤上 MapLibre 也看不到。改成 navTiltBind() 在 #navMap 擷取階段自己判斷：兩指同向上下、上下多於左右，累計 8 px〔未核對〕後鎖定改角度（每 px 0.5°，從按下時的角度算，放開後不動、無滑行），判斷前先不讓 MapLibre 移動；其他兩指手勢交給 MapLibre，map.touchPitch 關閉。不要再靠 MapLibre 的 touchPitch 或調它的門檻。〔已核對：Chromium CDP 觸控 12/12，main 1/3；真機未測〕
 - [導航圖環繞（V140）] 2026-12-21 14:35 Shainy：「依照當下視角圍繞十字箭頭 360 旋轉」。以十字游標（畫面正中）下的地面點為中心，俯角、縮放不變，一圈 16 s 等速，轉完回到起始方位靜止；任何碰觸地圖或再按就停在當下（D36，不滑行）；跟隨中只暫停，轉完一圈才恢復。說明只在 ⓘ。
 - [匯出圖距離刻度（V140）] 2026-12-21 14:35 Shainy：匯出頁以里程為橫軸的圖一律每 100 m 細刻度、每 500 m 長刻度，不加文字、不因路線長而省略，只把線變細。只加在匯出（renderProfile pic＝true 與 tripPaint），規劃頁畫面上的剖面不變。
+- [導航圖俯角到 85°（V141）] 2026-12-21 15:58 Shainy 選 AA：只在導航頁地圖俯角上限放到 85°（MapLibre 上限），預設 60° 不變；兩指上下、環繞、路線全覽、回我的位置照舊。十字游標對著天空時不加點、只提示往回傾，環繞改繞地圖中心。
 
 ## 二、失敗死胡同（Dead Ends：接手 LLM 禁止重複嘗試）
 
@@ -133,4 +134,6 @@
 - [Dead End 41｜導航圖開 centerClampedToGround] 2026-12-21 V140 修正：MapLibre 5.24 手勢中凍結中心高度，放開時重讀地面高度並保持相機重算縮放與中心，兩指縮放放開就跳約 0.08 級。不要開它（路線全覽除外）；改在手勢開始時用 navGround() 把中心放到 queryTerrainElevation 的地面，放開什麼都不重讀。
 - [Dead End 42｜jumpTo 不帶 elevation] 2026-12-21 V140 修正：不帶 elevation 時 MapLibre 用自己（過粗圖塊）的中心高度重算，環繞每格、俯角每步相機都會移。導航圖的 jumpTo 一律帶 elevation（現值 transform.elevation 或地面高度）。
 - [Dead End 43｜以為 MapLibre 看得到按在圖釘或名稱上的手指] 2026-12-21 V140 修正：MapLibre 只處理目標在 canvas container 內的觸控，點位圖釘與名稱在 overlay 上，從那裡開始的兩指縮放旋轉、一指平移它看不到。要在 #navMap 捕獲階段自己做（navTiltBind／navPinch／navPan）。
+- [Dead End 44｜大俯角時用 isPointOnMapSurface(p) 的平面判斷或 unproject 結果判斷天空] 2026-12-21 V141：平面判斷用 height/2 減地平線、不管 padding，跟隨模式 top 40%% padding 下十字游標明明在天空仍判成地面；unproject 在天空退回海平面平面交點，給出數公里外的假點。有地形時只看 terrain.pointCoordinate（isPointOnMapSurface(p, map.terrain)）。
+- [Dead End 45｜環繞每格只帶 bearing 與 elevation] 2026-12-21 V141：85° 時 MapLibre 為讓相機不入山脊自動降俯角，轉過山脊後不會回升（84.1°→80.2°）。每格要帶起始 pitch。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
