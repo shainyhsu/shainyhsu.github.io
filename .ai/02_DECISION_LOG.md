@@ -139,4 +139,6 @@
 - [Dead End 46｜地圖轉動時每 200 ms 逐點 unproject／navSkyAt] 2026-12-21 V141 修正：有地形時兩者每次都是同步 GPU readPixels，頁面要等 GPU 畫完；環繞中幾百個擋位每 200 ms 一輪，15 s 內 1,488 次、擋 31 s，手機卡頓。要讀很多點就用 navGrab() 一次讀整塊、非同步取回。
 - [Dead End 47｜85° 測試在 tiles() 之後馬上讀起始俯角] 2026-12-21 V142 回歸：MapLibre 為讓相機不入山脊，一兩幀後才把 85° 降到約 84.1°；p85.py orbit 在那之前讀起點（85），環繞中讀到 84.25 就判失敗（重跑通過）。讀起點前先 triggerRepaint 再等 1.5 s；路線全覽後也要等 !isMoving()。
 - [決定｜山脊後點位的判斷] 2026-12-21 V142：不用每點 CPU 視線取樣（每點上百次 queryTerrainElevation）或逐點同步 unproject（Dead End 46）；用 navBlk() 已有的一次非同步 navGrab()，比較圖釘上方畫面上的地面與點位到相機的水平距離（同一條視線上單調）。
+- [Dead End 48｜全螢幕先改版面或先等別的事再呼叫 requestFullscreen] 2026-12-22 V143：瀏覽器只在使用者點擊當下（transient activation）准全螢幕；先做版面、resize 或任何 await 再呼叫會被拒。navFs() 在同一次 click 裡第一件事就呼叫，失敗（含 iOS Safari 沒有 API）只用頁面版面。
+- [Dead End 49｜p85.py 一次失敗就當頁面壞] 2026-12-22 V143：swiftshader（2 核）下 p85 會時好時壞，main 與分支都會：sky 有時 85° 只到約 83.7°，十字游標不在天空，set-up 兩項失敗；orbit「開始 7 s 時已轉 > 40°」有時只轉 6–30°（環繞起步慢，整圈回到原方位仍過）。A/B 對照（同一份目錄只換 index.html）各跑 3 次：分支 1 過 3 敗、main 2 過 1 敗，不是程式改動造成。先看 set-up 那行的 pitch、orbit 的整圈那項，再重跑兩次判斷。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
