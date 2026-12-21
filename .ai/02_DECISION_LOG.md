@@ -136,4 +136,5 @@
 - [Dead End 43｜以為 MapLibre 看得到按在圖釘或名稱上的手指] 2026-12-21 V140 修正：MapLibre 只處理目標在 canvas container 內的觸控，點位圖釘與名稱在 overlay 上，從那裡開始的兩指縮放旋轉、一指平移它看不到。要在 #navMap 捕獲階段自己做（navTiltBind／navPinch／navPan）。
 - [Dead End 44｜大俯角時用 isPointOnMapSurface(p) 的平面判斷或 unproject 結果判斷天空] 2026-12-21 V141：平面判斷用 height/2 減地平線、不管 padding，跟隨模式 top 40%% padding 下十字游標明明在天空仍判成地面；unproject 在天空退回海平面平面交點，給出數公里外的假點。有地形時只看 terrain.pointCoordinate（isPointOnMapSurface(p, map.terrain)）。
 - [Dead End 45｜環繞每格只帶 bearing 與 elevation] 2026-12-21 V141：85° 時 MapLibre 為讓相機不入山脊自動降俯角，轉過山脊後不會回升（84.1°→80.2°）。每格要帶起始 pitch。
+- [Dead End 46｜地圖轉動時每 200 ms 逐點 unproject／navSkyAt] 2026-12-21 V141 修正：有地形時兩者每次都是同步 GPU readPixels，頁面要等 GPU 畫完；環繞中幾百個擋位每 200 ms 一輪，15 s 內 1,488 次、擋 31 s，手機卡頓。要讀很多點就用 navGrab() 一次讀整塊、非同步取回。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
