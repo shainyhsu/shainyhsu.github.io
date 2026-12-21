@@ -130,4 +130,7 @@
 - [Dead End 38｜載入後馬上比時間表文字] 2026-12-17 V138 測試：地形遮蔽日出、日落與「（地形遮蔽無日照）」在首次繪製後才補上，載入後立刻讀 copyText 會與 main 不同（不是程式錯）。比對要等文字穩定且已有「地形遮蔽日出 HH:MM」。
 - [Dead End 39｜一個 shell 指令跑完整套 Playwright 測試] 2026-12-17 V138：沙箱單一指令上限 120 秒，整套 6 個情境一次跑會被砍掉、什麼都不印；測試要分階段（t1.py a–f），跨階段用 storage_state 存行程。Python 版 add_init_script 只收一個字串，參數要先 json.dumps 進字串。
 - [Dead End 40｜環繞開始時改變按鈕列或把中心重新貼地] 2026-12-21 V140 開發中：(1) 跟隨中先呼叫 navFree()，setCenterClampedToGround(true) 讓 MapLibre 用自己的中心高度（340 m→186 m，Dead End 27）重算，十字游標下的地面點跳了約 96 m；(2) 停止跟隨時「回到我的位置」出現，手機上按鈕列多一行、地圖變矮，ResizeObserver 保留中心、十字游標又移位。環繞開始時要 setCenterClampedToGround(false)、先 setPadding 0 再 jumpTo 該點並給 queryTerrainElevation 的高度，轉的期間不讓按鈕列改高。
+- [Dead End 41｜導航圖開 centerClampedToGround] 2026-12-21 V140 修正：MapLibre 5.24 手勢中凍結中心高度，放開時重讀地面高度並保持相機重算縮放與中心，兩指縮放放開就跳約 0.08 級。不要開它（路線全覽除外）；改在手勢開始時用 navGround() 把中心放到 queryTerrainElevation 的地面，放開什麼都不重讀。
+- [Dead End 42｜jumpTo 不帶 elevation] 2026-12-21 V140 修正：不帶 elevation 時 MapLibre 用自己（過粗圖塊）的中心高度重算，環繞每格、俯角每步相機都會移。導航圖的 jumpTo 一律帶 elevation（現值 transform.elevation 或地面高度）。
+- [Dead End 43｜以為 MapLibre 看得到按在圖釘或名稱上的手指] 2026-12-21 V140 修正：MapLibre 只處理目標在 canvas container 內的觸控，點位圖釘與名稱在 overlay 上，從那裡開始的兩指縮放旋轉、一指平移它看不到。要在 #navMap 捕獲階段自己做（navTiltBind／navPinch／navPan）。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
