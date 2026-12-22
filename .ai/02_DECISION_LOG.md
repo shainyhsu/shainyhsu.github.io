@@ -144,4 +144,6 @@
 - [Dead End 49｜p85.py 一次失敗就當頁面壞] 2026-12-22 V143：swiftshader（2 核）下 p85 會時好時壞，main 與分支都會：sky 有時 85° 只到約 83.7°，十字游標不在天空，set-up 兩項失敗；orbit「開始 7 s 時已轉 > 40°」有時只轉 6–30°（環繞起步慢，整圈回到原方位仍過）。orbit 對照：分支 index 5 次 1 過 4 敗、main index 4 次 3 過 1 敗；分支改的兩處（英文 CSS、規劃頁 3D 樣式）在這個中文導航測試裡都不執行，差異原因 [Unverified]，看成機器負載。先看 set-up 那行的 pitch、orbit 的整圈那項，再重跑兩次判斷。
 - [Dead End 50｜想把 Android Chrome 全螢幕底部提示拿掉，或讓分享連結一打開就進瀏覽器全螢幕] 2026-12-22 V144：「Drag from top and swipe the left or right edge to exit full screen」是瀏覽器呼叫 requestFullscreen 時自己顯示的，網頁沒有 API 可關（navigationUI hide 也不行）；requestFullscreen 需要使用者點擊，載入時呼叫會被拒。分享連結只能用頁面全螢幕版面，要真全螢幕得再按一次。
 - [Dead End 51｜swiftshader 下 jumpTo 後 500 ms 就量標籤與點位重疊、或在環繞第 7 s 單點讀俯角] 2026-12-22 V144：navBlk 的隱藏記號要等非同步 GPU 讀（swiftshader 一幀約 1 s，要 2–4 s）才跟上新畫面，先量會看到舊記號（t1.py 改成等 !blkP && !blkT 再 1.5 s）；85° 環繞時 MapLibre 在接近稜線的那一幀把俯角降到 80–84°（main 也會），下一幀環繞再設回 85°，p85.py 改為 2.5 s 後再讀一次。
+- [Dead End 52｜跟隨相機每次定位、每幀都 jumpTo，或兩指放開時攔 MapLibre 的兩指點一下] 2026-12-22 V145：jumpTo 會重設 MapLibre 進行中的手勢，跟隨中點兩下的第二下、一指拖動都被吃掉；要 navFly 到位就停、一指按著與放開 0.5 s 內不動相機。另外曾以為兩指俯角放開會被當成兩指點一下而縮小，main 上用 qtilt.py 重現不出來，攔它反而讓快速俯角不動（3 次 1 過），已拿掉。
+- [決定｜跟隨中的縮放與俯角] 2026-12-22 V145（Sean 16:38）：跟隨中縮放（捏合、滾輪、點兩下、雙擊）與兩指俯角只改跟隨相機保留的 NAV.zoom／NAV.pitch，繞你的位置縮放，上為航向與北方朝上都保留；一指平移與兩指旋轉才結束跟隨。〔Unverified：實機〕
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
