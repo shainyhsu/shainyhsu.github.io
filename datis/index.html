@@ -545,6 +545,21 @@ function show(view) {
 
 const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;，、]+/).filter((x) => ICAO_RE.test(x)))];
 
+// #fav=RJCC,VHHH,RCSS replaces the favorites (Sean 2026-12-23: airports of the future flight plans, sent as a link in chat, never stored in a repo).
+// The hash never reaches the server; drop it so a reload or bookmark doesn't apply it again.
+function importFavFromHash() {
+  const m = /^#fav=(.*)$/i.exec(location.hash);
+  if (!m) return false;
+  let raw = m[1];
+  try { raw = decodeURIComponent(raw); } catch { /* keep raw */ }
+  history.replaceState(null, '', location.pathname + location.search);
+  const next = parseIcaos(raw);
+  if (!next.length) return false;
+  fav = next;
+  saveFav(fav);
+  return true;
+}
+
 function openSettings(msg = '') {
   $('#cfgForm').fav.value = fav.join(', ');
   $('#cfgMsg').textContent = msg;
@@ -581,10 +596,12 @@ $('#hMore').addEventListener('click', () => { hShown += 200; renderHistory(); })
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - lastLoad > 300000) loadBoard();
 });
+addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
 globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, expandRunways, cleanText });
 
+importFavFromHash();
 show('live');
 loadBoard();
 </script>
