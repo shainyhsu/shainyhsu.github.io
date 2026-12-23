@@ -699,46 +699,35 @@ async function loadHistory() {
   }
 }
 
-// time share per key. ARR (or DEP) records and combined ATIS records count from their rx to the next one of them, capped at CAP_MS.
-// Sean 2026-12-24 「有寫明就要收」: a record of the other type that states the key counts too, from its rx to the next record that
-// states it, but only for the time the first kind leaves empty (ZBAA's DEP ATIS states only part of the approach, so it must not
-// override the ARR one of the same hour; RJOA's single broadcast comes as DEP for hours with no ARR request)
+// time share per key: one timeline, each record from its rx to the next one, capped at CAP_MS. It holds the ARR (or DEP) records,
+// the combined ATIS records and (Sean 2026-12-24 05:59 「有寫明就要收」) records of the other type that state the key. Sean 07:07:
+// when both sides state it, compare issue times; one of the other type issued within SAME_MS of one of this type that states it
+// is the same information and does not count again (ZBAA sends ARR and DEP of one hour together; RJOA's DEP F alone fills 03:24Z)
+const SAME_MS = 30 * 60e3;
 function shares(records, type, keyOf, w) {
-  const byRx = (a, b) => a.rx.localeCompare(b.rx);
-  const own = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort(byRx);
-  const mine = new Set(own);
-  const stated = records.filter((r) => r.rx && (mine.has(r) || ![NOT_STATED, NOT_PARSED].includes(keyOf(r)))).sort(byRx);
-  const span = (list, i) => {
-    const t = Date.parse(list[i].rx);
-    const end = i + 1 < list.length ? Date.parse(list[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
-    return [t, t + Math.max(0, Math.min(end - t, CAP_MS))];
+  const stated = (r) => ![NOT_STATED, NOT_PARSED].includes(keyOf(r));
+  const own = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS'));
+  const times = own.filter(stated).map(issuedAt).sort((a, b) => a - b);
+  const near = (t) => { // first issue time at or after t - SAME_MS, then is it within t + SAME_MS
+    let lo = 0;
+    let hi = times.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] < t - SAME_MS) lo = mid + 1; else hi = mid; }
+    return lo < times.length && times[lo] <= t + SAME_MS;
   };
-  const ownSpans = own.map((r, i) => span(own, i)); // sorted, not overlapping
+  const other = records.filter((r) => r.rx && r.type !== type && r.type !== 'ATIS' && stated(r) && !near(issuedAt(r)));
+  const rs = [...own, ...other].sort((a, b) => a.rx.localeCompare(b.rx));
   const sums = new Map();
   let total = 0;
   let n = 0;
-  const add = (r, d) => {
+  rs.forEach((r, i) => {
+    const t = Date.parse(r.rx);
+    const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
+    const d = inHours(t, t + Math.max(0, Math.min(end - t, CAP_MS)), w);
+    if (!w.all && !d) return;
     const key = keyOf(r);
     sums.set(key, (sums.get(key) || 0) + d);
     total += d;
     n += 1;
-  };
-  ownSpans.forEach(([a, b], i) => {
-    const d = inHours(a, b, w);
-    if (w.all || d) add(own[i], d);
-  });
-  let p = 0; // first own span that ends after the current start
-  stated.forEach((r, i) => {
-    if (mine.has(r)) return;
-    let [a, b] = span(stated, i);
-    let d = 0;
-    while (p < ownSpans.length && ownSpans[p][1] <= a) p += 1;
-    for (let j = p; j < ownSpans.length && ownSpans[j][0] < b && a < b; j += 1) {
-      if (ownSpans[j][0] > a) d += inHours(a, Math.min(ownSpans[j][0], b), w);
-      a = Math.max(a, ownSpans[j][1]);
-    }
-    if (a < b) d += inHours(a, b, w);
-    if (d) add(r, d);
   });
   const rows = [...sums].map(([k, ms]) => ({ k, ms, pct: total ? ms / total : 0 })).sort((a, b) => b.ms - a.ms);
   return { n, total, rows };
@@ -813,7 +802,7 @@ function renderUsage(w) {
         h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
         h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
   }).filter(Boolean);
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. Hours with no ARR (or DEP) ATIS are filled by one of the other kind where it states the item; hours when nobody requested D-ATIS are undercounted.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
 
