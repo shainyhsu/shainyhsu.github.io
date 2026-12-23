@@ -81,8 +81,10 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .usage { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
 .chart { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .chart figcaption { margin-bottom: 6px; font-size: .92rem; }
-.bar-row { display: grid; grid-template-columns: minmax(4.2rem, max-content) 1fr 2.8rem; align-items: center; gap: 8px; margin: 2px 0; }
-.bar-label { font: 600 .85rem var(--mono); }
+.bar-row { display: grid; grid-template-columns: max(4.2rem, calc(var(--lab, 0) * .55rem)) minmax(4rem, 1fr) 2.8rem; align-items: center; gap: 8px; margin: 2px 0; }
+.bar-label { font: 600 .85rem var(--mono); overflow-wrap: anywhere; }
+.chart.stack .bar-row { grid-template-columns: minmax(4rem, 1fr) 2.8rem; row-gap: 2px; margin: 6px 0; } /* long labels above the bars, so every bar starts at the same x */
+.chart.stack .bar-label { grid-column: 1 / -1; }
 .bar-track { height: 14px; background: var(--track); border-radius: 0 4px 4px 0; }
 .bar-fill { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
 .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; }
@@ -245,16 +247,31 @@ function cleanText(s) {
     .replace(/[ \u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 function norm(text) {
-  return (text || '').toUpperCase().replace(/\bI-L-S\b/g, 'ILS').replace(/\bAPPROACH(?:ES)?\b/g, 'APCH')
-    .replace(/\bEXPECT(?:ED)?\b/g, 'EXP').replace(/\s+/g, ' ');
+  return (text || '').toUpperCase()
+    .replace(/\b(?:[A-Z][.-]){2,}[A-Z]?\.?(?![A-Z])/g, (m) => m.replace(/[.-]/g, '')) // R.N.P., L-D-A, I-L-S
+    .replace(/\bAPPROACH(?:ES)?\b/g, 'APCH').replace(/\bEXPECT(?:ED)?\b/g, 'EXP').replace(/\bSIMULTANEOUS\b/g, 'SIMUL')
+    .replace(/\bILS\/?DME\b/g, 'ILS/DME').replace(/\bPARL\b/g, 'PARALLEL').replace(/\bINST(?:RUMENT)?\b/g, 'INSTR').replace(/\bVI?SL\b/g, 'VISUAL')
+    .replace(/\s+/g, ' ');
 }
 const TOKEN = String.raw`(?:0?[1-9]|[12]\d|3[0-6])(?!\d)(?:\s?[LRC](?![A-Z])(?:\/[LRC](?![A-Z]))*)?`;
 const LIST = String.raw`${TOKEN}(?:\s*(?:\/|,|&|AND)\s*(?:RWYS?\s*)?${TOKEN})*`;
 const RW = String.raw`(?:RWYS?|RYS?|RUNWAYS?)`;
-const APCH_TYPE = String.raw`(?:ILS|RNP|RNAV|VOR|LOC|LDA|GLS|NDB|VISUAL)`;
+const APCH_TYPE = String.raw`(?:ILS\/DME|ILS|RNP|RNAV|VOR|LOC|LDA|GLS|NDB|VISUAL|INSTR)`;
+const APCH_ONE = String.raw`${APCH_TYPE}(?:\s[A-Z](?![A-Z]))?`; // "RNAV Z"
 const APCH_A = String.raw`\b(SIMUL(?:TANEOUS)?\s+)?(?:PARALLEL\s+)?(${APCH_TYPE})(?:\s([A-Z]))?\s+APCHS?\s*,?\s*(?:TO\s+)?${RW}\s*(${LIST})`;
-const APCH_B = String.raw`\b(${APCH_TYPE})(?:\s([A-Z]))?\s*RWY\s*(${TOKEN})`;
+const APCH_B = String.raw`\b((?:HIGHWAY\s+)?${APCH_TYPE})(?:\s([A-Z]))?\s*${RW}\s*(${TOKEN})`;
 const APCH_C = String.raw`\b((?:SIMUL(?:TANEOUS)?\s+)?${APCH_TYPE}(?:\s+[A-Z])?)\s+APCHS?\s+IN\s+USE\b`;
+// no runway after APCH: "EXP ILS, RNAV, OR VISUAL APCH", "EXP INSTR APCH THEN INDEPENDENT VISUAL APCH", "INDEPENDENT PARALLEL INSTR APCH"
+const APCH_D = String.raw`\b((?:(?:SIMUL|INDEPENDENT|DEPENDENT)\s+)?(?:PARALLEL\s+)?${APCH_ONE}(?:\s*(?:,\s*(?:OR\s+)?|OR\s+)${APCH_ONE})*)\s+APCHS?\b(?!\s*,?\s*(?:TO\s+)?${RW}\s*\d)`;
+// APCH first: "APCH RNAV Z OR Y OR ILS OR VISL RWY 08R", "APCH: RNP RWY: 23"
+const APCH_E = String.raw`\bAPCH:?\s+(${APCH_ONE}(?:\s+OR\s+(?:${APCH_ONE}|[A-Z](?![A-Z])))*)\s+${RW}:?\s*(${LIST})`;
+const APCH_F = String.raw`\bEXP\s+(${APCH_ONE})\s+${RW}\s+IN\s+USE\s+(${TOKEN})`; // "EXPECT ILS RUNWAY IN USE 09"
+// departure modes and procedures: "SIMUL INSTR DEPARTURES IN PROG", "INDEPENDENT PARL APPROACHES AND DEPARTURES IN PROGRESS"
+const DEP_A = String.raw`\b((?:SIMUL|INDEPENDENT|DEPENDENT)\s+(?:PARALLEL\s+)?(?:INSTR\s+)?)(?:APCHS?\s+AND\s+)?DEP(?:ARTURE)?S?\s+IN\s+(?:PROG(?:RESS)?|USE)\b`;
+const DEP_B = String.raw`\b((?:(?:DOMESTIC|INTERNATIONAL|INTL|JET|NON-JET|PROP|TURBOPROP)\s+){0,2})DEP(?:ARTURE)?S\s+VIA\s+([A-Z]{3,5})\b`; // "DOMESTIC JET DEPARTURES VIA WOL"
+const DEP_C = String.raw`\bRNAV\s+(?:DEP(?:ARTURE)?S|SIDS?)\b`;
+// "RNAV Z OR Y OR ILS" -> "RNAV Z/Y or ILS"; "ILS, RNAV, OR VISUAL" -> "ILS or RNAV or VISUAL"
+const altText = (s) => s.replace(/\s+OR\s+([A-Z])(?![A-Z])/g, '/$1').replace(/\s*,\s*(?:OR\s+)?|\s+OR\s+/g, ' or ');
 
 // "05/34R" -> ["05","34R"]; "34 L/R" -> ["34L","34R"]; "05L AND RWY05R" -> ["05L","05R"]
 function expandRunways(list) {
@@ -294,14 +311,36 @@ function parseRunways(text) {
   return { arr: [...arr].sort(), dep: [...dep].sort() };
 }
 
+// regex matches over norm(text) -> [start, end, name]
+function matchesOf(t, list) {
+  return list.flatMap(([re, f]) => [...t.matchAll(new RegExp(re, 'g'))].map((m) => [m.index, m.index + m[0].length, f(m)]));
+}
+
+// approaches in the order the ATIS states them, e.g. ["ILS Z 34L", "HIGHWAY VISUAL 34R"], ["ILS or VISUAL"]
 function parseApproach(text) {
-  const t = norm(text);
-  const out = [];
   const name = (simul, type, v) => `${simul ? 'SIMUL ' : ''}${type}${v ? ` ${v}` : ''}`;
-  for (const m of t.matchAll(new RegExp(APCH_A, 'g'))) out.push(`${name(m[1], m[2], m[3])} ${expandRunways(m[4]).join('/')}`);
-  for (const m of t.matchAll(new RegExp(APCH_B, 'g'))) out.push(`${name('', m[1], m[2])} ${expandRunways(m[3]).join('/')}`);
-  for (const m of t.matchAll(new RegExp(APCH_C, 'g'))) out.push(m[1]);
-  return [...new Set(out)];
+  const rwys = (s) => expandRunways(s).join('/');
+  const found = matchesOf(norm(text), [
+    [APCH_A, (m) => `${name(m[1], m[2], m[3])} ${rwys(m[4])}`],
+    [APCH_B, (m) => `${name('', m[1], m[2])} ${rwys(m[3])}`],
+    [APCH_C, (m) => m[1]],
+    [APCH_D, (m) => altText(m[1])],
+    [APCH_E, (m) => `${altText(m[1])} ${rwys(m[2])}`],
+    [APCH_F, (m) => `${m[1]} ${rwys(m[2])}`],
+  ]);
+  // a match inside a longer one ("VISUAL RWY 08R" in "APCH RNAV Z OR Y OR ILS OR VISUAL RWY 08R") is not another approach
+  const kept = found.filter(([s, e], i) => !found.some(([s2, e2], j) => j !== i && s2 <= s && e <= e2 && (e2 - s2 > e - s || j < i)));
+  return [...new Set(kept.sort((a, b) => a[0] - b[0]).map((x) => x[2]))];
+}
+
+// departure modes and procedures the ATIS states, e.g. ["INDEPENDENT PARALLEL DEPARTURES"]
+function parseDeparture(text) {
+  const found = matchesOf(norm(text), [
+    [DEP_A, (m) => `${m[1]}DEPARTURES`],
+    [DEP_B, (m) => `${m[1]}DEPARTURES VIA ${m[2]}`],
+    [DEP_C, () => 'RNAV DEPARTURES'],
+  ]);
+  return [...new Set(found.sort((a, b) => a[0] - b[0]).map((x) => x[2]))];
 }
 
 // ARINC 623 D-ATIS uplink: "/GNDADDR.TI2/RJTT ARR ATIS N ... <4-hex CRC>"
@@ -320,7 +359,7 @@ function toAtis(m, icao) {
   const { arr, dep } = parseRunways(body);
   return {
     id: m.id, rx: m.timestamp, type: head[3] || 'ATIS', letter: head[4], issued, arr, dep,
-    apch: parseApproach(body), complete, text: body,
+    apch: parseApproach(body), dpt: parseDeparture(body), complete, text: body,
     by: [m.tail || m.airframe?.tail, m.airframe?.icaoType].filter(Boolean).join(' '),
     via: VIA[m.sourceType] || m.sourceType || '',
   };
@@ -572,7 +611,7 @@ async function storedHistory(icao, r) {
       const x = JSON.parse(line);
       if (!x.src && x.last > newest) newest = x.last;
       const t = Date.parse(x.first);
-      if (t >= r.start && t < r.end) recs.push({ ...x, rx: x.first, via: x.src || '', by: '' });
+      if (t >= r.start && t < r.end) recs.push({ ...x, ...parseRunways(x.text), apch: parseApproach(x.text), dpt: parseDeparture(x.text), rx: x.first, via: x.src || '', by: '' });
     }
   });
   return { recs, newest, oldest: Math.min(...files.map((f) => f.from)) };
@@ -629,7 +668,8 @@ async function loadHistory() {
 }
 
 // time share per runway set: interval from one record's rx to the next, capped at CAP_MS
-function shares(records, type) {
+// time share per key among ARR (or DEP) records and combined ATIS records
+function shares(records, type, keyOf) {
   const rs = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort((a, b) => a.rx.localeCompare(b.rx));
   const sums = new Map();
   let total = 0;
@@ -637,7 +677,7 @@ function shares(records, type) {
     const t = Date.parse(r.rx);
     const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
     const d = Math.max(0, Math.min(end - t, CAP_MS));
-    const key = ((type === 'ARR' ? r.arr : r.dep) || []).join('/') || 'not parsed';
+    const key = keyOf(r);
     sums.set(key, (sums.get(key) || 0) + d);
     total += d;
   });
@@ -645,11 +685,20 @@ function shares(records, type) {
   return { n: rs.length, total, rows };
 }
 
+// Sean 2026-12-23: approach and departure types next to the runways, shown only when some ATIS states them
+const NOT_STATED = 'not stated';
+const USAGE = [
+  ['ARR', 'Landing runways', (r) => (r.arr || []).join('/') || 'not parsed'],
+  ['ARR', 'Approach types', (r) => (r.apch || []).join(', ') || NOT_STATED],
+  ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || 'not parsed'],
+  ['DEP', 'Departure types', (r) => (r.dpt || []).join(', ') || NOT_STATED],
+];
 function renderUsage() {
-  const charts = [['ARR', 'Landing runways'], ['DEP', 'Departure runways']].map(([type, title]) => {
-    const s = shares(hGroups, type);
-    if (!s.n) return null;
-    return h('figure', { class: 'chart' },
+  const charts = USAGE.map(([type, title, keyOf]) => {
+    const s = shares(hGroups, type, keyOf);
+    if (!s.n || s.rows.every((r) => r.k === NOT_STATED)) return null;
+    const lab = Math.max(...s.rows.map((r) => r.k.length)); // label column fits the longest label, so bars share one start
+    return h('figure', { class: lab > 12 ? 'chart stack' : 'chart', style: `--lab:${lab}` },
       h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · ${s.n} ATIS · about ${(s.total / 3600e3).toFixed(1)} h` })),
       ...s.rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, ${(r.ms / 3600e3).toFixed(1)} h` },
         h('span', { class: 'bar-label', text: r.k }),
@@ -746,7 +795,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, expandRunways, cleanText, rangeOf, fileSpan, mergeLive });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive });
 
 importFavFromHash();
 show('live');
