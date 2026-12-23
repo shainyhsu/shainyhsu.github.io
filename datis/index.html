@@ -81,6 +81,10 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .row label.wide { grid-column: span 2; }
 .hours { display: flex; align-items: center; gap: 4px; }
 .hours select { flex: 1; min-width: 5.2rem; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets[hidden] { display: none; } /* display: flex would beat the hidden attribute */
+.presets .btn { padding: 6px 10px; font-size: .85rem; }
+.presets .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .usage { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
 .chart { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .chart figcaption { margin-bottom: 6px; font-size: .92rem; }
@@ -142,6 +146,7 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
         <label>Type<select id="hType"><option value="">All</option><option>ARR</option><option>DEP</option><option>ATIS</option></select></label>
         <label class="wide">Hours (Z)<span class="hours"><select id="hFrom" aria-label="From hour, UTC"></select>–<select id="hTo" aria-label="To hour, UTC"></select></span></label>
       </div>
+      <div id="hPresets" class="presets" hidden></div>
       <div class="actions"><button type="button" id="hGo" class="btn primary">Load history</button></div>
       <input id="hSearch" type="search" placeholder="Search the text, e.g. CLSD, WS, LDA" autocomplete="off" spellcheck="false" aria-label="Search the text">
       <p id="histStatus" class="status" aria-live="polite"></p>
@@ -733,6 +738,26 @@ function inHours(t0, t1, w) {
   }
   return sum;
 }
+// Sean 2026-12-23 20:43: one-tap hours from an airport's published preferential-runway periods
+// (RJTT: Jeppesen 10-4/10-4A/10-4C noise abatement pages; the south-wind arrangement only applies when south wind is in use)
+const HOUR_PRESETS = {
+  RJTT: [
+    ['Day 2100–1400Z', 21, 14, 'Daytime preferential runways: north wind ARR 34L/34R, DEP 05/34R; south wind ARR 22/23, DEP 16L/16R'],
+    ['Night 1400–2100Z', 14, 21, 'Night preferential runways: north wind ARR 34R, DEP 05; south wind ARR 23, DEP 16L; Y approaches'],
+    ['South wind 0600–1000Z', 6, 10, 'South-wind arrangement: ARR 16L/16R (RNP first), DEP 16R/16L/22; the charts count whatever was in use'],
+  ],
+};
+function renderPresets() {
+  const list = HOUR_PRESETS[$('#hIcao').value.trim().toUpperCase()];
+  $('#hPresets').hidden = !list;
+  if (!list) return;
+  const [from, to] = [Number($('#hFrom').value), Number($('#hTo').value)];
+  $('#hPresets').replaceChildren(...[...list, ['All day', 0, 24, 'No hour filter']].map(([label, f, t, tip]) => h('button', {
+    type: 'button', class: 'btn quiet', title: tip, 'aria-pressed': String(f === from && t === to),
+    onclick: () => { $('#hFrom').value = String(f); $('#hTo').value = String(t); renderPresets(); if (hMeta) renderHistory(); },
+  }, label)));
+}
+
 // end of each broadcast for the hour filter of the list: the next one of the same type, at most CAP_MS later
 function markUntil(groups) {
   const next = {};
@@ -768,6 +793,7 @@ function renderUsage(w) {
 }
 
 function renderHistory() {
+  renderPresets();
   if (!hMeta) return;
   const type = $('#hType').value;
   const q = $('#hSearch').value.trim().toUpperCase();
@@ -794,6 +820,7 @@ function show(view) {
   $('#live').hidden = view !== 'live';
   $('#history').hidden = view !== 'history';
   if (view === 'history' && !$('#hIcao').value) $('#hIcao').value = fav[0] || '';
+  if (view === 'history') renderPresets();
 }
 
 const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;\uff0c\u3001]+/).filter((x) => ICAO_RE.test(x)))]; // also full-width comma and ideographic comma
@@ -850,6 +877,7 @@ for (let i = 0; i < 24; i += 1) $('#hFrom').add(new Option(`${String(i).padStart
 for (let i = 1; i <= 24; i += 1) $('#hTo').add(new Option(`${String(i).padStart(2, '0')}00`, String(i), i === 24, i === 24));
 $('#hFrom').addEventListener('change', renderHistory);
 $('#hTo').addEventListener('change', renderHistory);
+$('#hIcao').addEventListener('input', renderPresets);
 $('#hSearch').addEventListener('input', renderHistory);
 $('#hMore').addEventListener('click', () => { hShown += 200; renderHistory(); });
 document.addEventListener('visibilitychange', () => {
