@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>D-ATIS</title>
+<style>
+:root {
+  --bg: #f5f6f8; --surface: #fff; --line: #dfe3e8; --text: #191919; --text-2: #5b6168;
+  --accent: #1f6fd1; --accent-ink: #fff; --accent-soft: #e6effb;
+  --bar: #257de0; --track: #eceff3;
+  --warn-ink: #8a4b00; --warn-bg: #fff1dc; --old-ink: #5f646a; --old-bg: #e9ebee;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111214; --surface: #191919; --line: #30343a; --text: #efefef; --text-2: #a3a7ad;
+    --accent: #3a86e0; --accent-ink: #fff; --accent-soft: #1b2a3e;
+    --bar: #338ced; --track: #25292e;
+    --warn-ink: #f2b766; --warn-bg: #352810; --old-ink: #a3a7ad; --old-bg: #272a2e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); -webkit-text-size-adjust: 100%; }
+button, input, select { font: inherit; color: inherit; }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top h1 { margin: 0; font-size: 1.15rem; letter-spacing: .02em; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: var(--surface); }
+.seg button { min-height: 36px; min-width: 64px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+main { max-width: 1200px; margin: 0 auto; padding: 12px 16px 28px; }
+.bar { display: grid; gap: 10px; margin-bottom: 14px; }
+.status { margin: 0; color: var(--text-2); font-size: .92rem; }
+.status.err { color: var(--warn-ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-decoration: none; font-weight: 500; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.quiet { color: var(--text-2); }
+.btn:disabled { opacity: .55; cursor: progress; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="search"], input[type="password"], input[type="text"], select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.adhoc { padding: 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); }
+.adhoc p { margin: 0 0 8px; }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.card-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.icao { font: 700 1.2rem var(--mono); }
+.iata { font: 600 .9rem var(--mono); color: var(--text-2); }
+.name { color: var(--text-2); font-size: .9rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tag { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: var(--old-bg); color: var(--old-ink); font-size: .8rem; }
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+.atis > summary { display: grid; grid-template-columns: 2.4rem 1fr; align-items: center; gap: 12px; padding: 6px 0; }
+.type { font: 600 .85rem var(--mono); color: var(--text-2); }
+.meta .type { margin-right: 2px; }
+.letter { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: 700 1.3rem var(--mono); }
+.letter.sm { width: 1.9rem; height: 1.9rem; font-size: 1rem; }
+.meta { display: grid; min-width: 0; font-size: .9rem; }
+.meta .l2 { font-family: var(--mono); font-size: .85rem; color: var(--text-2); }
+.flag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: .78rem; white-space: nowrap; }
+.atis.stale .flag { background: var(--warn-bg); color: var(--warn-ink); }
+.atis.old .flag { background: var(--old-bg); color: var(--old-ink); }
+.atis.old .letter { opacity: .55; }
+.atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
+.card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
+footer a { color: var(--accent); }
+pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font: 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wx > summary, .more > summary { color: var(--accent); font-size: .9rem; padding: 4px 0; }
+.wx > summary::before, .more > summary::before { content: "▸ "; }
+.wx[open] > summary::before, .more[open] > summary::before { content: "▾ "; }
+.src { color: var(--accent); font-size: .88rem; justify-self: start; }
+.muted { color: var(--text-2); }
+.by { margin: 4px 0 0; font-size: .82rem; }
+.warn { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); font-size: .88rem; }
+.row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.row label { display: grid; gap: 4px; font-size: .85rem; color: var(--text-2); }
+.usage { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
+.chart { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.chart figcaption { margin-bottom: 6px; font-size: .92rem; }
+.bar-row { display: grid; grid-template-columns: minmax(4.2rem, max-content) 1fr 2.8rem; align-items: center; gap: 8px; margin: 2px 0; }
+.bar-label { font: 600 .85rem var(--mono); }
+.bar-track { height: 14px; background: var(--track); border-radius: 0 4px 4px 0; }
+.bar-fill { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.bar-val { text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; }
+.note { margin: 0; font-size: .8rem; grid-column: 1 / -1; }
+.hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.hlist li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
+.hrow > summary { display: grid; grid-template-columns: max-content max-content max-content; align-items: center; gap: 4px 12px; padding: 6px 0; }
+.hrow > summary .l2 { grid-column: 1 / -1; font: .85rem var(--mono); color: var(--text-2); }
+.when { font: .9rem var(--mono); white-space: nowrap; }
+footer { padding: 0 16px 24px; text-align: center; color: var(--text-2); font-size: .8rem; }
+dialog { width: min(92vw, 440px); padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { margin: 0 0 6px; font-size: 1.1rem; }
+dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color: var(--text-2); }
+.hint { font-size: .82rem; color: var(--text-2); margin: 10px 0; }
+.hint li { margin: 2px 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>D-ATIS</h1>
+  <nav class="seg" role="tablist" aria-label="檢視">
+    <button type="button" role="tab" data-view="live" aria-selected="true">即時</button>
+    <button type="button" role="tab" data-view="history" aria-selected="false">歷史</button>
+  </nav>
+</header>
+
+<main>
+  <section id="live">
+    <div class="bar">
+      <p id="liveStatus" class="status" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" id="btnRefresh" class="btn primary">重新查詢</button>
+        <button type="button" id="btnExpand" class="btn">展開全文</button>
+        <button type="button" id="btnSettings" class="btn quiet">常用機場</button>
+      </div>
+      <input id="filter" type="search" placeholder="篩選常用，或輸入任何 ICAO 查詢，例：EGLL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="篩選或查詢 ICAO">
+      <div id="adhoc" class="adhoc" hidden></div>
+    </div>
+    <div id="cards" class="cards"></div>
+  </section>
+
+  <section id="history" hidden>
+    <div class="bar">
+      <div class="row">
+        <label>機場<input id="hIcao" type="text" maxlength="4" placeholder="RJTT" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label>範圍<select id="hRange"><option value="1">24 小時</option><option value="3">3 天</option><option value="7" selected>7 天</option></select></label>
+        <label>種類<select id="hType"><option value="">全部</option><option>ARR</option><option>DEP</option><option>ATIS</option></select></label>
+      </div>
+      <div class="actions"><button type="button" id="hGo" class="btn primary">查詢歷史</button></div>
+      <input id="hSearch" type="search" placeholder="搜尋全文，例：CLSD、WS、LDA" autocomplete="off" spellcheck="false" aria-label="搜尋全文">
+      <p id="histStatus" class="status" aria-live="polite"></p>
+    </div>
+    <div id="usage" class="usage"></div>
+    <ol id="hList" class="hlist"></ol>
+    <button type="button" id="hMore" class="btn" hidden>顯示更多</button>
+  </section>
+</main>
+
+<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS 是飛機經 ACARS 請求後的上行訊息，由志願接收站收聽；沒人請求就沒有新資料。非作業用途。</footer>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog" id="cfgForm">
+    <h2 id="dlgTitle">常用機場</h2>
+    <p id="cfgMsg" class="status err"></p>
+    <label>ICAO，逗號或空白分隔<input type="text" name="fav" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <ul class="hint">
+      <li>打開網頁時依序查詢這些機場；airframes.io 匿名每分鐘 60 次，建議 15 個以內</li>
+      <li>其他機場直接在篩選框輸入 ICAO 查詢</li>
+      <li>清單只存在這台裝置的瀏覽器</li>
+    </ul>
+    <div class="actions">
+      <button value="save" class="btn primary">儲存</button>
+      <button value="cancel" class="btn" formnovalidate>取消</button>
+      <button type="button" id="btnReset" class="btn quiet">恢復預設</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const API = 'https://api.airframes.io/v1/messages';
+const DEFAULT_FAV = ['RCSS', 'RCTP', 'RCMQ', 'RCKH', 'RJTT', 'RJAA', 'RJBB', 'RJFF', 'ROAH', 'VHHH', 'RKSI', 'KVNY'];
+const DAY_MS = 864e5;
+const WEEK_MS = 7 * DAY_MS - 6e5; // anonymous history is 7 days; keep 10 min margin
+const CAP_MS = 2 * 3600e3;
+const BLOCK_LEN = 220;            // ACARS block size: a 220-char text is a cut-off first block
+const HISTORY_PAGES = 10;
+const ICAO_RE = /^[A-Z0-9]{4}$/;
+
+// ---- favorites (localStorage may throw in private modes) ----
+function loadFav() {
+  try { const v = JSON.parse(localStorage.getItem('datis.fav') || 'null'); return Array.isArray(v) && v.length ? v : [...DEFAULT_FAV]; } catch { return [...DEFAULT_FAV]; }
+}
+function saveFav(v) { try { localStorage.setItem('datis.fav', JSON.stringify(v)); } catch { /* memory only */ } }
+let fav = loadFav();
+const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
+let lastLoad = 0;
+let expandAll = false;
+let hGroups = [];
+let hShown = 200;
+
+// ---- airframes.io REST API (anonymous: 60 requests/min per IP, 7-day history) ----
+class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function af(params) {
+  const res = await fetch(`${API}?${new URLSearchParams({ labels: 'A9', ...params })}`, { cache: 'no-store' });
+  if (!res.ok) throw new ApiError(res.status, res.headers.get('retry-after') || '');
+  return res.json();
+}
+const sinceIso = (ms) => new Date(Date.now() - ms).toISOString();
+
+function explain(e) {
+  if (e.status === 429) return `airframes.io 查詢太頻繁（每分鐘 60 次），${e.message ? `${e.message} 秒後` : '稍後'}再試。`;
+  if (e.status === 403) return '超出匿名可查的 7 天範圍。';
+  if (e.status) return `airframes.io 回應 ${e.status}，稍後再試。`;
+  return `連線失敗：${e.message || e}`;
+}
+
+async function pool(items, n, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) await fn(items[next++]);
+  }));
+}
+
+// ---- D-ATIS text parsing (formats seen 2026-12-22: JP, TW, HK, KR, SG, UK, US) ----
+function cleanText(s) {
+  return (s || '').replace(/\r\n?/g, '\n').replace(/^\t+/gm, '').replace(/\t/g, ' ')
+    .replace(/[ \u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+function norm(text) {
+  return (text || '').toUpperCase().replace(/\bI-L-S\b/g, 'ILS').replace(/\bAPPROACH(?:ES)?\b/g, 'APCH')
+    .replace(/\bEXPECT(?:ED)?\b/g, 'EXP').replace(/\s+/g, ' ');
+}
+const TOKEN = String.raw`(?:0?[1-9]|[12]\d|3[0-6])(?!\d)(?:\s?[LRC](?![A-Z])(?:\/[LRC](?![A-Z]))*)?`;
+const LIST = String.raw`${TOKEN}(?:\s*(?:\/|,|&|AND)\s*(?:RWYS?\s*)?${TOKEN})*`;
+const RW = String.raw`(?:RWYS?|RYS?|RUNWAYS?)`;
+const APCH_TYPE = String.raw`(?:ILS|RNP|RNAV|VOR|LOC|LDA|GLS|NDB|VISUAL)`;
+const APCH_A = String.raw`\b(SIMUL(?:TANEOUS)?\s+)?(?:PARALLEL\s+)?(${APCH_TYPE})(?:\s([A-Z]))?\s+APCHS?\s*,?\s*(?:TO\s+)?${RW}\s*(${LIST})`;
+const APCH_B = String.raw`\b(${APCH_TYPE})(?:\s([A-Z]))?\s*RWY\s*(${TOKEN})`;
+const APCH_C = String.raw`\b((?:SIMUL(?:TANEOUS)?\s+)?${APCH_TYPE}(?:\s+[A-Z])?)\s+APCHS?\s+IN\s+USE\b`;
+
+// "05/34R" -> ["05","34R"]; "34 L/R" -> ["34L","34R"]; "05L AND RWY05R" -> ["05L","05R"]
+function expandRunways(list) {
+  const s = (list || '').toUpperCase().replace(/RUNWAYS?|RWYS?|RYS?/g, ' ');
+  const out = [];
+  for (const m of s.matchAll(/(\d{1,2})(?!\d)\s*([LRC](?:\s*\/\s*[LRC])*)?(?![A-Z])/g)) {
+    const n = Number(m[1]);
+    if (n < 1 || n > 36) continue;
+    const num = String(n).padStart(2, '0');
+    if (m[2]) for (const side of m[2].split('/')) out.push(num + side.trim());
+    else out.push(num);
+  }
+  return [...new Set(out)];
+}
+
+function parseRunways(text) {
+  const t = norm(text);
+  const arr = new Set();
+  const dep = new Set();
+  const add = (set, list) => expandRunways(list).forEach((r) => set.add(r));
+  const each = (re, fn) => { for (const m of t.matchAll(new RegExp(re, 'g'))) fn(m); };
+  const both = (m) => { add(arr, m[1]); add(dep, m[1]); };
+  each(String.raw`\b(?:LDG|LNDG|LANDING)\s+AND\s+(?:DEP|DEPG|DEPARTING|DEPARTURES?)\s*,?\s*${RW}\s*(${LIST})`, both);
+  each(String.raw`\b(?:LDG|LNDG|LANDING|ARRIVALS?|ARR)\s*,?\s*${RW}\s*(${LIST})`, (m) => add(arr, m[1]));
+  each(String.raw`\b(?:DEP|DEPG|DEPTG|DEPARTING|DEPARTURES?)\s*,?\s*${RW}\s*(${LIST})`, (m) => add(dep, m[1]));
+  each(String.raw`\bUSING\s+${RW}\s*(${LIST})`, both);
+  each(String.raw`\b${RW}\s*(${LIST})\s+IN\s+USE\b`, both);
+  // TW "RWY05R ARR/DEP"; JP "RWY 34L DEP RWY 05" rejected (DEP opens the next clause)
+  each(String.raw`\b${RW}\s*(${LIST})\s+(ARR\/DEP|ARR|DEP)\b(?!\s*(?:${RW}\s*\d|FREQ\b))`, (m) => {
+    if (m[2] !== 'DEP') add(arr, m[1]);
+    if (m[2] !== 'ARR') add(dep, m[1]);
+  });
+  if (!arr.size) { // approach runways stand in for arrival runways
+    each(APCH_A, (m) => add(arr, m[4]));
+    each(APCH_B, (m) => add(arr, m[3]));
+  }
+  return { arr: [...arr].sort(), dep: [...dep].sort() };
+}
+
+function parseApproach(text) {
+  const t = norm(text);
+  const out = [];
+  const name = (simul, type, v) => `${simul ? 'SIMUL ' : ''}${type}${v ? ` ${v}` : ''}`;
+  for (const m of t.matchAll(new RegExp(APCH_A, 'g'))) out.push(`${name(m[1], m[2], m[3])} ${expandRunways(m[4]).join('/')}`);
+  for (const m of t.matchAll(new RegExp(APCH_B, 'g'))) out.push(`${name('', m[1], m[2])} ${expandRunways(m[3]).join('/')}`);
+  for (const m of t.matchAll(new RegExp(APCH_C, 'g'))) out.push(m[1]);
+  return [...new Set(out)];
+}
+
+// ARINC 623 D-ATIS uplink: "/GNDADDR.TI2/RJTT ARR ATIS N ... <4-hex CRC>"
+const HEADER = /^\/([A-Z0-9]{7})\.TI2\/([A-Z0-9]{4})\s+(?:(ARR|DEP)\s+)?ATIS\s+([A-Z])\b/;
+const VIA = { acars: 'VHF', vdl: 'VDL2', 'aero-acars': 'SATCOM', hfdl: 'HFDL', 'iridium-acars': 'Iridium' };
+
+// airframes message -> D-ATIS record for icao, or null
+function toAtis(m, icao) {
+  const raw = (m.text || '').replace(/\r\n?/g, '\n');
+  const head = HEADER.exec(raw.trimStart());
+  if (!head || head[2] !== icao) return null;
+  const trimmed = raw.replace(/\s+$/, '');
+  const complete = /[0-9A-F]{4}$/.test(trimmed) && (m.text || '').length !== BLOCK_LEN; // block size counts raw CR/LF
+  const body = cleanText((complete ? trimmed.slice(0, -4) : trimmed).replace(/^\s*\/[A-Z0-9]{7}\.TI2\//, ''));
+  const issued = /\bATIS\s+[A-Z]\s+(\d{4})Z?\b/.exec(body.replace(/\s+/g, ' '))?.[1] || null;
+  const { arr, dep } = parseRunways(body);
+  return {
+    id: m.id, rx: m.timestamp, type: head[3] || 'ATIS', letter: head[4], issued, arr, dep,
+    apch: parseApproach(body), complete, text: body,
+    by: [m.tail || m.airframe?.tail, m.airframe?.icaoType].filter(Boolean).join(' '),
+    via: VIA[m.sourceType] || m.sourceType || '',
+  };
+}
+
+// receptions of one broadcast (same type and letter within 3 h) -> one record; prefer a complete copy.
+// JCAB puts the uplink time after the letter (RJTT "ATIS N 2324Z" then "N 2319Z"), so issue time is not a key;
+// the record keeps the time from its earliest copy.
+function groupAtis(list) {
+  const groups = [];
+  const near = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 3 * 3600e3;
+  for (const a of list) {
+    const g = groups.find((x) => x.type === a.type && x.letter === a.letter && (near(a.rx, x.first) || near(a.rx, x.last)));
+    if (!g) { groups.push({ ...a, first: a.rx, last: a.rx, n: 1, firstIssued: a.issued }); continue; }
+    const { first, last, n, firstIssued } = g;
+    const better = (a.complete && !g.complete) || (a.complete === g.complete && a.text.length > g.text.length);
+    if (better) Object.assign(g, a);
+    Object.assign(g, { first: a.rx < first ? a.rx : first, last: a.rx > last ? a.rx : last, n: n + 1, firstIssued: a.rx < first ? a.issued : firstIssued });
+  }
+  return groups.map((g) => ({ ...g, rx: g.first, issued: g.firstIssued })).sort((x, y) => y.rx.localeCompare(x.rx));
+}
+const latestByType = (groups) => ['ARR', 'DEP', 'ATIS'].map((t) => groups.find((g) => g.type === t)).filter(Boolean);
+const atisOf = (msgs, icao) => msgs.map((m) => toAtis(m, icao)).filter(Boolean);
+
+// ---- small DOM helper: text always via textContent ----
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
+  return el;
+}
+function setStatus(sel, text, err = false) { const el = $(sel); el.textContent = text; el.classList.toggle('err', err); }
+
+// ---- formatting ----
+const zTime = (iso) => (iso ? `${iso.slice(11, 16)}Z` : '—');
+const zDate = (iso) => (iso ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}Z` : '—');
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(m)) return '';
+  if (m < 1) return '剛剛';
+  if (m < 60) return `${m} 分鐘前`;
+  const hr = Math.floor(m / 60);
+  if (hr < 2) return `1 小時${m % 60 ? ` ${m % 60} 分` : ''}前`;
+  if (hr < 48) return `${hr} 小時前`;
+  return `${Math.floor(hr / 24)} 天前`;
+}
+function freshness(iso) {
+  const m = (Date.now() - Date.parse(iso)) / 60000;
+  if (!Number.isFinite(m) || m <= 90) return { cls: '', label: '' };
+  if (m <= 720) return { cls: 'stale', label: '舊' };
+  return { cls: 'old', label: '過時' };
+}
+const rwyText = (a) => [a.arr?.length ? `ARR ${a.arr.join('/')}` : '', a.dep?.length ? `DEP ${a.dep.join('/')}` : '']
+  .filter(Boolean).join('  ') || '跑道未解析';
+const detailText = (a) => [rwyText(a), (a.apch || []).join('、')].filter(Boolean).join(' · ');
+const viaText = (a) => [a.by && `請求 ${a.by}`, a.via, a.n > 1 ? `收到 ${a.n} 次` : ''].filter(Boolean).join(' · ');
+
+// ---- live view ----
+function atisBlock(a, open) {
+  const fr = freshness(a.rx);
+  return h('details', { class: `atis ${fr.cls}`, open: open || expandAll },
+    h('summary', {},
+      h('span', { class: 'letter', text: a.letter || '?', 'aria-label': `代號 ${a.letter || '不明'}` }),
+      h('span', { class: 'meta' },
+        h('span', {},
+          h('span', { class: 'type', text: a.type }),
+          ` ${a.issued ? `${a.issued}Z` : '—'} · 收到 ${zTime(a.rx)}（${ago(a.rx)}）`,
+          fr.label ? h('span', { class: 'flag', text: fr.label }) : null,
+          a.complete ? null : h('span', { class: 'flag part', text: '不完整' })),
+        h('span', { class: 'l2', text: detailText(a) }))),
+    h('pre', { text: a.text }),
+    h('p', { class: 'by muted', text: viaText(a) }));
+}
+
+function card(icao, e, open) {
+  const body = [];
+  if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: '查詢中…' }));
+  else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
+  else if (e.status === 'none') body.push(h('p', { class: 'muted', text: '7 天內 airframes.io 沒收到這個機場的 D-ATIS（可能沒有 D-ATIS，或沒人請求）。atis.guru 會保留它收過的最後一份。' }));
+  const fallback = e && (e.status === 'none' || e.status === 'error'); // Sean 2026-12-23: not found -> atis.guru
+  for (const a of e?.latest || []) body.push(atisBlock(a, open));
+  return h('article', { class: 'card', 'data-icao': icao },
+    h('div', { class: 'card-head' },
+      h('span', { class: 'icao', text: icao }),
+      fav.includes(icao) ? null : h('span', { class: 'tag', text: '臨時查詢' })),
+    ...body,
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, '重查'),
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, '7 天歷史'),
+      fallback ? h('a', { class: 'btn primary', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: '到 atis.guru 查 ↗' }) : null));
+}
+
+function renderBoard() {
+  const f = $('#filter').value.trim().toUpperCase();
+  const order = [...fav, ...[...board.keys()].filter((i) => !fav.includes(i))];
+  const list = f ? order.filter((i) => i.includes(f)) : order;
+  $('#cards').replaceChildren(...list.map((i) => card(i, board.get(i), list.length === 1)));
+  const box = $('#adhoc');
+  if (ICAO_RE.test(f) && !board.has(f)) {
+    box.replaceChildren(
+      h('p', { text: `${f} 不在常用清單。` }),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => queryLatest(f) }, `查詢 ${f}`)));
+    box.hidden = false;
+  } else {
+    box.hidden = true;
+  }
+}
+
+// replace one card in place so other cards keep their open/closed state
+function renderCard(icao) {
+  const old = document.querySelector(`.card[data-icao="${icao}"]`);
+  if (!old) { renderBoard(); return; }
+  old.replaceWith(card(icao, board.get(icao), document.querySelectorAll('.card').length === 1));
+}
+
+async function queryLatest(icao) {
+  board.set(icao, { ...board.get(icao), status: 'loading' });
+  renderCard(icao);
+  try {
+    let list = atisOf(await af({ text: icao, since: sinceIso(DAY_MS), limit: '30' }), icao);
+    if (!list.length) list = atisOf(await af({ text: icao, since: sinceIso(WEEK_MS), limit: '20' }), icao);
+    const groups = groupAtis(list);
+    const have = new Set(groups.map((g) => g.type));
+    if (have.has('ARR') !== have.has('DEP')) { // separate ARR/DEP service, one side missing from this page
+      const t = have.has('ARR') ? 'DEP' : 'ARR';
+      groups.push(...groupAtis(atisOf(await af({ text: `${icao} ${t} ATIS`, since: sinceIso(WEEK_MS), limit: '10' }), icao)));
+      groups.sort((x, y) => y.rx.localeCompare(x.rx));
+    }
+    board.set(icao, { status: groups.length ? 'ok' : 'none', latest: latestByType(groups) });
+  } catch (e) {
+    board.set(icao, { ...board.get(icao), status: 'error', error: explain(e) });
+  }
+  renderCard(icao);
+}
+
+async function loadBoard() {
+  lastLoad = Date.now();
+  $('#btnRefresh').disabled = true;
+  setStatus('#liveStatus', `查詢 ${fav.length} 個常用機場…`);
+  for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
+  renderBoard();
+  const t0 = Date.now();
+  await pool([...fav], 3, queryLatest);
+  const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
+  setStatus('#liveStatus', `${zTime(new Date().toISOString())} 查詢完成（${((Date.now() - t0) / 1000).toFixed(1)} 秒）· 有 D-ATIS ${ok}／${fav.length}`);
+  $('#btnRefresh').disabled = false;
+}
+
+// ---- history view ----
+let hMeta = null; // { icao, days, cutoff } of the loaded history
+
+function openHistory(icao) {
+  $('#hIcao').value = icao;
+  show('history');
+  loadHistory();
+}
+
+// page back through the archive (100 per page, keyset by id) until the window or the page cap
+async function loadHistory() {
+  const icao = $('#hIcao').value.trim().toUpperCase();
+  if (!ICAO_RE.test(icao)) { setStatus('#histStatus', '請輸入 4 碼 ICAO。', true); return; }
+  const days = Number($('#hRange').value) || 7;
+  const since = sinceIso(days >= 7 ? WEEK_MS : days * DAY_MS);
+  $('#hGo').disabled = true;
+  setStatus('#histStatus', `查詢 ${icao} 近 ${days} 天…`);
+  const list = [];
+  let before = null;
+  let cutoff = null;
+  try {
+    for (let page = 0; page < HISTORY_PAGES; page += 1) {
+      const msgs = await af({ text: icao, since, limit: '100', ...(before ? { before_id: String(before) } : {}) });
+      list.push(...atisOf(msgs, icao));
+      if (msgs.length < 100) { cutoff = null; break; }
+      before = msgs[msgs.length - 1].id;
+      cutoff = msgs[msgs.length - 1].timestamp;
+    }
+    hGroups = groupAtis(list);
+    hShown = 200;
+    hMeta = { icao, days, cutoff };
+    renderHistory();
+  } catch (e) {
+    setStatus('#histStatus', explain(e), true);
+  } finally {
+    $('#hGo').disabled = false;
+  }
+}
+
+// time share per runway set: interval from one record's rx to the next, capped at CAP_MS
+function shares(records, type) {
+  const rs = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort((a, b) => a.rx.localeCompare(b.rx));
+  const sums = new Map();
+  let total = 0;
+  rs.forEach((r, i) => {
+    const t = Date.parse(r.rx);
+    const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
+    const d = Math.max(0, Math.min(end - t, CAP_MS));
+    const key = ((type === 'ARR' ? r.arr : r.dep) || []).join('/') || '未解析';
+    sums.set(key, (sums.get(key) || 0) + d);
+    total += d;
+  });
+  const rows = [...sums].map(([k, ms]) => ({ k, ms, pct: total ? ms / total : 0 })).sort((a, b) => b.ms - a.ms);
+  return { n: rs.length, total, rows };
+}
+
+function renderUsage() {
+  const charts = [['ARR', '落地跑道'], ['DEP', '起飛跑道']].map(([type, title]) => {
+    const s = shares(hGroups, type);
+    if (!s.n) return null;
+    return h('figure', { class: 'chart' },
+      h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: `　${s.n} 份 · 約 ${(s.total / 3600e3).toFixed(1)} 小時` })),
+      ...s.rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}：${(r.pct * 100).toFixed(1)}%，${(r.ms / 3600e3).toFixed(1)} 小時` },
+        h('span', { class: 'bar-label', text: r.k }),
+        h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
+        h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
+  }).filter(Boolean);
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: '時間占比：每份 ATIS 從第一次收到算到下一份，單份最多計 2 小時；沒人請求的時段會被低估。' }));
+  $('#usage').replaceChildren(...charts);
+}
+
+function renderHistory() {
+  if (!hMeta) return;
+  const type = $('#hType').value;
+  const q = $('#hSearch').value.trim().toUpperCase();
+  const rows = hGroups.filter((r) => (!type || r.type === type) && (!q || r.text.toUpperCase().includes(q)));
+  const cover = hMeta.cutoff ? `；只取到 ${zDate(hMeta.cutoff)} 之後` : '';
+  setStatus('#histStatus', `${hMeta.icao} 近 ${hMeta.days} 天：${rows.length} 份 ATIS${rows.length !== hGroups.length ? `（共 ${hGroups.length}）` : ''}${cover}`);
+  renderUsage();
+  $('#hList').replaceChildren(...rows.slice(0, hShown).map((r) => h('li', {},
+    h('details', { class: 'hrow' },
+      h('summary', {},
+        h('span', { class: 'when', text: zDate(r.rx) }),
+        h('span', { class: 'type', text: r.type }),
+        h('span', { class: 'letter sm', text: r.letter || '?' }),
+        h('span', { class: 'l2', text: detailText(r) })),
+      h('pre', { text: r.text }),
+      h('p', { class: 'by muted', text: viaText(r) })))));
+  $('#hMore').hidden = rows.length <= hShown;
+}
+
+// ---- view switch, settings, events ----
+function show(view) {
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-selected', String(b.dataset.view === view));
+  $('#live').hidden = view !== 'live';
+  $('#history').hidden = view !== 'history';
+  if (view === 'history' && !$('#hIcao').value) $('#hIcao').value = fav[0] || '';
+}
+
+const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;，、]+/).filter((x) => ICAO_RE.test(x)))];
+
+function openSettings(msg = '') {
+  $('#cfgForm').fav.value = fav.join(', ');
+  $('#cfgMsg').textContent = msg;
+  $('#dlg').showModal();
+}
+
+$('#dlg').addEventListener('close', () => {
+  if ($('#dlg').returnValue !== 'save') return;
+  const next = parseIcaos($('#cfgForm').fav.value);
+  if (!next.length) return;
+  fav = next;
+  saveFav(fav);
+  loadBoard();
+});
+$('#btnReset').addEventListener('click', () => { $('#cfgForm').fav.value = DEFAULT_FAV.join(', '); });
+for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => show(b.dataset.view));
+$('#btnRefresh').addEventListener('click', loadBoard);
+$('#btnExpand').addEventListener('click', () => {
+  expandAll = !expandAll;
+  $('#btnExpand').textContent = expandAll ? '收合全文' : '展開全文';
+  renderBoard();
+});
+$('#btnSettings').addEventListener('click', () => openSettings());
+$('#filter').addEventListener('input', renderBoard);
+$('#filter').addEventListener('keydown', (ev) => {
+  const f = $('#filter').value.trim().toUpperCase();
+  if (ev.key === 'Enter' && ICAO_RE.test(f)) queryLatest(f);
+});
+$('#hGo').addEventListener('click', loadHistory);
+$('#hIcao').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory(); });
+$('#hType').addEventListener('change', renderHistory);
+$('#hSearch').addEventListener('input', renderHistory);
+$('#hMore').addEventListener('click', () => { hShown += 200; renderHistory(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastLoad > 300000) loadBoard();
+});
+
+// read-only hooks for tests
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, expandRunways, cleanText });
+
+show('live');
+loadBoard();
+</script>
+</body>
+</html>
