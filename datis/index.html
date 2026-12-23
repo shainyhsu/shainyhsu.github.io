@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -104,9 +104,9 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
 <body>
 <header class="top">
   <h1>D-ATIS</h1>
-  <nav class="seg" role="tablist" aria-label="檢視">
-    <button type="button" role="tab" data-view="live" aria-selected="true">即時</button>
-    <button type="button" role="tab" data-view="history" aria-selected="false">歷史</button>
+  <nav class="seg" role="tablist" aria-label="View">
+    <button type="button" role="tab" data-view="live" aria-selected="true">Live</button>
+    <button type="button" role="tab" data-view="history" aria-selected="false">History</button>
   </nav>
 </header>
 
@@ -115,11 +115,11 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
     <div class="bar">
       <p id="liveStatus" class="status" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" id="btnRefresh" class="btn primary">重新查詢</button>
-        <button type="button" id="btnExpand" class="btn">展開全文</button>
-        <button type="button" id="btnSettings" class="btn quiet">常用機場</button>
+        <button type="button" id="btnRefresh" class="btn primary">Refresh</button>
+        <button type="button" id="btnExpand" class="btn">Expand all</button>
+        <button type="button" id="btnSettings" class="btn quiet">Settings</button>
       </div>
-      <input id="filter" type="search" placeholder="篩選常用，或輸入任何 ICAO 查詢，例：EGLL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="篩選或查詢 ICAO">
+      <input id="filter" type="search" placeholder="Filter or query any ICAO, e.g. EGLL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Filter favorites or query an ICAO code">
       <div id="adhoc" class="adhoc" hidden></div>
     </div>
     <div id="cards" class="cards"></div>
@@ -128,41 +128,46 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
   <section id="history" hidden>
     <div class="bar">
       <div class="row">
-        <label>機場<input id="hIcao" type="text" maxlength="4" placeholder="RJTT" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-        <label>範圍<select id="hRange"><option value="1">24 小時</option><option value="3">3 天</option><option value="7" selected>7 天</option></select></label>
-        <label>種類<select id="hType"><option value="">全部</option><option>ARR</option><option>DEP</option><option>ATIS</option></select></label>
+        <label>Airport<input id="hIcao" type="text" maxlength="4" placeholder="RJTT" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label>Range<select id="hRange">
+          <option value="1d">24 hours</option><option value="3d">3 days</option><option value="7d" selected>1 week</option><option value="1m">1 month</option>
+          <optgroup label="Season"><option value="spring">Spring (Feb–Apr)</option><option value="summer">Summer (May–Jul)</option><option value="autumn">Autumn (Aug–Oct)</option><option value="winter">Winter (Nov–Jan)</option></optgroup>
+          <option value="6m">6 months</option><option value="1y">1 year</option>
+        </select></label>
+        <label>Type<select id="hType"><option value="">All</option><option>ARR</option><option>DEP</option><option>ATIS</option></select></label>
       </div>
-      <div class="actions"><button type="button" id="hGo" class="btn primary">查詢歷史</button></div>
-      <input id="hSearch" type="search" placeholder="搜尋全文，例：CLSD、WS、LDA" autocomplete="off" spellcheck="false" aria-label="搜尋全文">
+      <div class="actions"><button type="button" id="hGo" class="btn primary">Load history</button></div>
+      <input id="hSearch" type="search" placeholder="Search the text, e.g. CLSD, WS, LDA" autocomplete="off" spellcheck="false" aria-label="Search the text">
       <p id="histStatus" class="status" aria-live="polite"></p>
     </div>
     <div id="usage" class="usage"></div>
     <ol id="hList" class="hlist"></ol>
-    <button type="button" id="hMore" class="btn" hidden>顯示更多</button>
+    <button type="button" id="hMore" class="btn" hidden>Show more</button>
   </section>
 </main>
 
-<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS 是飛機經 ACARS 請求後的上行訊息，由志願接收站收聽；沒人請求就沒有新資料。非作業用途。</footer>
+<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. Not for operational use.</footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form method="dialog" id="cfgForm">
-    <h2 id="dlgTitle">常用機場</h2>
+    <h2 id="dlgTitle">Settings</h2>
     <p id="cfgMsg" class="status err"></p>
-    <label>ICAO，逗號或空白分隔<input type="text" name="fav" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <label>Favorite airports (ICAO, separated by commas or spaces)<input type="text" name="fav" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
     <ul class="hint">
-      <li>打開網頁時依序查詢這些機場；airframes.io 匿名每分鐘 60 次，建議 15 個以內</li>
-      <li>其他機場直接在篩選框輸入 ICAO 查詢</li>
-      <li>清單只存在這台裝置的瀏覽器</li>
+      <li>Queried in this order when the page opens; airframes.io allows 60 anonymous requests a minute, so keep it to about 15</li>
+      <li>For any other airport, type its ICAO in the filter box</li>
+      <li>The list is kept only in this device's browser</li>
     </ul>
-    <label>atis.guru 備援 token（GitHub，只讀 datis）<input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label>GitHub token (read-only, datis repo)<input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <ul class="hint">
-      <li>airframes.io 7 天內查不到的機場，自動帶出排程在 09／39 分從 atis.guru 抓到的那份</li>
-      <li>token 只存在這台裝置的瀏覽器；清空後儲存即刪除</li>
+      <li>History: reads the stored records, up to 1 year; without it, 7 days from airframes.io</li>
+      <li>Airports with nothing on airframes.io in 7 days show the copy the collector reads from atis.guru at :09 and :39</li>
+      <li>Kept only in this device's browser; clear the field and save to delete it</li>
     </ul>
     <div class="actions">
-      <button value="save" class="btn primary">儲存</button>
-      <button value="cancel" class="btn" formnovalidate>取消</button>
-      <button type="button" id="btnReset" class="btn quiet">恢復預設</button>
+      <button value="save" class="btn primary">Save</button>
+      <button value="cancel" class="btn" formnovalidate>Cancel</button>
+      <button type="button" id="btnReset" class="btn quiet">Reset favorites</button>
     </div>
   </form>
 </dialog>
@@ -184,8 +189,12 @@ function loadFav() {
 }
 function saveFav(v) { try { localStorage.setItem('datis.fav', JSON.stringify(v)); } catch { /* memory only */ } }
 let fav = loadFav();
-// read-only GitHub token for the atis.guru fallback the collector writes to the private repo (Sean 2026-12-23)
-const GURU_URL = 'https://api.github.com/repos/shainyhsu/datis/contents/guru.json?ref=data';
+// read-only GitHub token for what the collector writes to the data branch of the private repo (Sean 2026-12-23):
+// the atis.guru fallback (guru.json) and up to a year of history (<ICAO>/YYYY-MM-DD.jsonl, <ICAO>/YYYY-MM.jsonl)
+const GH = 'https://api.github.com/repos/shainyhsu/datis';
+const GURU_URL = `${GH}/contents/guru.json?ref=data`;
+const ghGet = (url) => fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+const ghWhy = (s) => (s === 401 ? 'token invalid or expired' : s === 404 ? 'not found (the token has no access to datis, or the collector has not run yet)' : `GitHub answered ${s}`);
 function loadToken() { try { return localStorage.getItem('datis.token') || ''; } catch { return ''; } }
 function saveToken(t) { try { if (t) localStorage.setItem('datis.token', t); else localStorage.removeItem('datis.token'); } catch { /* memory only */ } }
 let token = loadToken();
@@ -206,10 +215,10 @@ async function af(params) {
 const sinceIso = (ms) => new Date(Date.now() - ms).toISOString();
 
 function explain(e) {
-  if (e.status === 429) return `airframes.io 查詢太頻繁（每分鐘 60 次），${e.message ? `${e.message} 秒後` : '稍後'}再試。`;
-  if (e.status === 403) return '超出匿名可查的 7 天範圍。';
-  if (e.status) return `airframes.io 回應 ${e.status}，稍後再試。`;
-  return `連線失敗：${e.message || e}`;
+  if (e.status === 429) return `airframes.io rate limit (60 a minute); try again ${e.message ? `in ${e.message} s` : 'shortly'}.`;
+  if (e.status === 403) return 'Beyond the 7 days airframes.io keeps for anonymous users.';
+  if (e.status) return `airframes.io answered ${e.status}; try again later.`;
+  return `Connection failed: ${e.message || e}`;
 }
 
 async function pool(items, n, fn) {
@@ -223,11 +232,10 @@ async function pool(items, n, fn) {
 async function loadGuru() {
   if (!token) { guru = null; return; }
   try {
-    const res = await fetch(GURU_URL, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
-    if (res.ok) guru = await res.json();
-    else guru = { error: res.status === 401 ? 'token 無效或已過期' : res.status === 404 ? '讀不到（token 沒有 datis 權限，或排程還沒跑過）' : `GitHub 回應 ${res.status}` };
+    const res = await ghGet(GURU_URL);
+    guru = res.ok ? await res.json() : { error: ghWhy(res.status) };
   } catch (e) {
-    guru = { error: `連不到 GitHub：${e.message || e}` };
+    guru = { error: `cannot reach GitHub: ${e.message || e}` };
   }
 }
 
@@ -358,36 +366,36 @@ const zDate = (iso) => (iso ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}Z` : '—
 function ago(iso) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   if (!Number.isFinite(m)) return '';
-  if (m < 1) return '剛剛';
-  if (m < 60) return `${m} 分鐘前`;
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
   const hr = Math.floor(m / 60);
-  if (hr < 2) return `1 小時${m % 60 ? ` ${m % 60} 分` : ''}前`;
-  if (hr < 48) return `${hr} 小時前`;
-  return `${Math.floor(hr / 24)} 天前`;
+  if (hr < 2) return `1 h${m % 60 ? ` ${m % 60} min` : ''} ago`;
+  if (hr < 48) return `${hr} h ago`;
+  return `${Math.floor(hr / 24)} days ago`;
 }
 function freshness(iso) {
   const m = (Date.now() - Date.parse(iso)) / 60000;
   if (!Number.isFinite(m) || m <= 90) return { cls: '', label: '' };
-  if (m <= 720) return { cls: 'stale', label: '舊' };
-  return { cls: 'old', label: '過時' };
+  if (m <= 720) return { cls: 'stale', label: 'stale' };
+  return { cls: 'old', label: 'old' };
 }
 const rwyText = (a) => [a.arr?.length ? `ARR ${a.arr.join('/')}` : '', a.dep?.length ? `DEP ${a.dep.join('/')}` : '']
-  .filter(Boolean).join('  ') || '跑道未解析';
-const detailText = (a) => [rwyText(a), (a.apch || []).join('、')].filter(Boolean).join(' · ');
-const viaText = (a) => [a.by && `請求 ${a.by}`, a.via, a.n > 1 ? `收到 ${a.n} 次` : ''].filter(Boolean).join(' · ');
+  .filter(Boolean).join('  ') || 'runways not parsed';
+const detailText = (a) => [rwyText(a), (a.apch || []).join(', ')].filter(Boolean).join(' · ');
+const viaText = (a) => [a.by && `requested by ${a.by}`, a.via, a.n > 1 ? `received ${a.n}×` : ''].filter(Boolean).join(' · ');
 
 // ---- live view ----
 function atisBlock(a, open) {
   const fr = freshness(a.rx);
   return h('details', { class: `atis ${fr.cls}`, open: open || expandAll },
     h('summary', {},
-      h('span', { class: 'letter', text: a.letter || '?', 'aria-label': `代號 ${a.letter || '不明'}` }),
+      h('span', { class: 'letter', text: a.letter || '?', 'aria-label': `Information ${a.letter || 'unknown'}` }),
       h('span', { class: 'meta' },
         h('span', {},
           h('span', { class: 'type', text: a.type }),
-          ` ${a.issued ? `${a.issued}Z` : '—'} · 收到 ${zTime(a.rx)}（${ago(a.rx)}）`,
+          ` ${a.issued ? `${a.issued}Z` : '—'} · received ${zTime(a.rx)} (${ago(a.rx)})`,
           fr.label ? h('span', { class: 'flag', text: fr.label }) : null,
-          a.complete ? null : h('span', { class: 'flag part', text: '不完整' })),
+          a.complete ? null : h('span', { class: 'flag part', text: 'incomplete' })),
         h('span', { class: 'l2', text: detailText(a) }))),
     h('pre', { text: a.text }),
     h('p', { class: 'by muted', text: viaText(a) }));
@@ -395,34 +403,34 @@ function atisBlock(a, open) {
 
 // when airframes.io has nothing: the collector's atis.guru copy (Sean 2026-12-23: automatic, no button to press)
 function guruBlock(icao, open) {
-  if (!token) return [h('p', { class: 'muted', text: '在「常用機場」貼上 token，就會自動帶出 atis.guru 的資料。' })];
-  if (!guru) return [h('p', { class: 'muted', text: '讀取 atis.guru 備援…' })];
-  if (guru.error) return [h('p', { class: 'warn', text: `atis.guru 備援：${guru.error}` })];
+  if (!token) return [h('p', { class: 'muted', text: 'Paste the token in Settings to show the atis.guru copy here.' })];
+  if (!guru) return [h('p', { class: 'muted', text: 'Reading the atis.guru fallback…' })];
+  if (guru.error) return [h('p', { class: 'warn', text: `atis.guru fallback: ${guru.error}` })];
   const g = guru.airports?.[icao];
-  if (!g) return [h('p', { class: 'muted', text: 'atis.guru 備援：排程上一輪沒有抓這個機場。' })];
-  if (g.error) return [h('p', { class: 'warn', text: `atis.guru 備援：${zTime(g.checked)} 讀取失敗（${g.error}）` })];
-  if (!g.atis?.length) return [h('p', { class: 'muted', text: `atis.guru 也沒有（${zTime(g.checked)} 查）。` })];
+  if (!g) return [h('p', { class: 'muted', text: 'atis.guru fallback: the last collector run did not read this airport.' })];
+  if (g.error) return [h('p', { class: 'warn', text: `atis.guru fallback: reading failed at ${zTime(g.checked)} (${g.error})` })];
+  if (!g.atis?.length) return [h('p', { class: 'muted', text: `atis.guru has nothing either (checked ${zTime(g.checked)}).` })];
   const list = g.atis.map((a) => ({ ...a, rx: a.first, via: 'atis.guru' })).sort((x, y) => y.rx.localeCompare(x.rx));
-  return [h('p', { class: 'muted', text: `以下為 atis.guru，${zTime(g.checked)} 抓取` }), ...latestByType(list).map((a) => atisBlock(a, open))];
+  return [h('p', { class: 'muted', text: `From atis.guru, read at ${zTime(g.checked)}` }), ...latestByType(list).map((a) => atisBlock(a, open))];
 }
 
 function card(icao, e, open) {
   const body = [];
-  if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: '查詢中…' }));
+  if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: 'Loading…' }));
   else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
-  else if (e.status === 'none') body.push(h('p', { class: 'muted', text: '7 天內 airframes.io 沒收到這個機場的 D-ATIS（可能沒有 D-ATIS，或沒人請求）。' }));
+  else if (e.status === 'none') body.push(h('p', { class: 'muted', text: 'No D-ATIS for this airport on airframes.io in 7 days (it may have none, or nobody requested it).' }));
   const fallback = e && (e.status === 'none' || e.status === 'error');
   if (fallback) body.push(...guruBlock(icao, open));
   for (const a of e?.latest || []) body.push(atisBlock(a, open));
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
       h('span', { class: 'icao', text: icao }),
-      fav.includes(icao) ? null : h('span', { class: 'tag', text: '臨時查詢' })),
+      fav.includes(icao) ? null : h('span', { class: 'tag', text: 'not a favorite' })),
     ...body,
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, '重查'),
-      h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, '7 天歷史'),
-      fallback ? h('a', { class: 'btn quiet', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: 'atis.guru 網頁 ↗' }) : null));
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, 'Reload'),
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, 'History'),
+      fallback ? h('a', { class: 'btn quiet', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: 'atis.guru page ↗' }) : null));
 }
 
 function renderBoard() {
@@ -433,8 +441,8 @@ function renderBoard() {
   const box = $('#adhoc');
   if (ICAO_RE.test(f) && !board.has(f)) {
     box.replaceChildren(
-      h('p', { text: `${f} 不在常用清單。` }),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => queryLatest(f) }, `查詢 ${f}`)));
+      h('p', { text: `${f} is not in your favorites.` }),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => queryLatest(f) }, `Query ${f}`)));
     box.hidden = false;
   } else {
     box.hidden = true;
@@ -471,7 +479,7 @@ async function queryLatest(icao) {
 async function loadBoard() {
   lastLoad = Date.now();
   $('#btnRefresh').disabled = true;
-  setStatus('#liveStatus', `查詢 ${fav.length} 個常用機場…`);
+  setStatus('#liveStatus', `Querying ${fav.length} favorite airports…`);
   for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
   renderBoard();
   const t0 = Date.now();
@@ -479,12 +487,43 @@ async function loadBoard() {
   const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status));
   if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
-  setStatus('#liveStatus', `${zTime(new Date().toISOString())} 查詢完成（${((Date.now() - t0) / 1000).toFixed(1)} 秒）· 有 D-ATIS ${ok}／${fav.length}`);
+  setStatus('#liveStatus', `Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}`);
   $('#btnRefresh').disabled = false;
 }
 
 // ---- history view ----
-let hMeta = null; // { icao, days, cutoff } of the loaded history
+// Ranges (Sean 2026-12-23), in UTC: 24 h, 3 days, 1 week, 1 month, a season (Spring Feb–Apr, Summer May–Jul,
+// Autumn Aug–Oct, Winter Nov–Jan; the latest one, up to now while it runs), 6 months, 1 year.
+// With the token: the collector's records (data branch, kept a year), topped up from airframes.io since its last run.
+// Without it: airframes.io only, which keeps 7 days.
+let hMeta = null; // { icao, r, notes } of the loaded history
+const RANGE = {
+  '1d': { ms: DAY_MS, name: '24 hours' }, '3d': { ms: 3 * DAY_MS, name: '3 days' }, '7d': { ms: 7 * DAY_MS, name: '1 week' },
+  '1m': { months: 1, name: '1 month' }, '6m': { months: 6, name: '6 months' }, '1y': { months: 12, name: '1 year' },
+  spring: { season: 1, name: 'Spring' }, summer: { season: 4, name: 'Summer' }, autumn: { season: 7, name: 'Autumn' }, winter: { season: 10, name: 'Winter' },
+};
+// same day and time k calendar months back (Mar 31 - 1 month = Feb 28/29)
+function monthsBack(now, k) {
+  const d = new Date(now);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() - k;
+  const day = Math.min(d.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate());
+  return Date.UTC(y, m, day, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+}
+// range key -> { start, end (Infinity = up to now), name, long } in ms
+function rangeOf(v, now = Date.now()) {
+  const o = RANGE[v] || RANGE['7d'];
+  if (o.ms) return { start: now - o.ms, end: Infinity, name: o.name, long: false };
+  if (o.months) return { start: monthsBack(now, o.months), end: Infinity, name: o.name, long: true };
+  const y = new Date(now).getUTCFullYear();
+  const start = Date.UTC(y, o.season, 1) <= now ? Date.UTC(y, o.season, 1) : Date.UTC(y - 1, o.season, 1);
+  const end = Date.UTC(new Date(start).getUTCFullYear(), o.season + 3, 1);
+  return { start, end: end > now ? Infinity : end, name: o.name, long: true };
+}
+function rangeText(r) {
+  const f = (t) => (r.long ? new Date(t).toISOString().slice(0, 10) : zDate(new Date(t).toISOString()));
+  return `${r.name}, ${f(r.start)} → ${r.end === Infinity ? 'now' : f(r.end - 1)}`;
+}
 
 function openHistory(icao) {
   $('#hIcao').value = icao;
@@ -492,28 +531,95 @@ function openHistory(icao) {
   loadHistory();
 }
 
-// page back through the archive (100 per page, keyset by id) until the window or the page cap
-async function loadHistory() {
-  const icao = $('#hIcao').value.trim().toUpperCase();
-  if (!ICAO_RE.test(icao)) { setStatus('#histStatus', '請輸入 4 碼 ICAO。', true); return; }
-  const days = Number($('#hRange').value) || 7;
-  const since = sinceIso(days >= 7 ? WEEK_MS : days * DAY_MS);
-  $('#hGo').disabled = true;
-  setStatus('#histStatus', `查詢 ${icao} 近 ${days} 天…`);
+// airframes.io since `since` (ISO): page back (100 per page, keyset by id) to `since` or the page cap; cutoff = oldest reached if capped
+async function afHistory(icao, since) {
   const list = [];
   let before = null;
   let cutoff = null;
-  try {
-    for (let page = 0; page < HISTORY_PAGES; page += 1) {
-      const msgs = await af({ text: icao, since, limit: '100', ...(before ? { before_id: String(before) } : {}) });
-      list.push(...atisOf(msgs, icao));
-      if (msgs.length < 100) { cutoff = null; break; }
-      before = msgs[msgs.length - 1].id;
-      cutoff = msgs[msgs.length - 1].timestamp;
+  for (let page = 0; page < HISTORY_PAGES; page += 1) {
+    const msgs = await af({ text: icao, since, limit: '100', ...(before ? { before_id: String(before) } : {}) });
+    list.push(...atisOf(msgs, icao));
+    if (msgs.length < 100) { cutoff = null; break; }
+    before = msgs[msgs.length - 1].id;
+    cutoff = msgs[msgs.length - 1].timestamp;
+  }
+  return { groups: groupAtis(list), cutoff };
+}
+
+// "<ICAO>/2026-12-23.jsonl" -> that UTC day, "<ICAO>/2026-12.jsonl" -> that UTC month (collector's compactAndPrune)
+function fileSpan(p, icao) {
+  const m = new RegExp(`^${icao}/(\\d{4})-(\\d{2})(?:-(\\d{2}))?\\.jsonl$`).exec(p);
+  if (!m) return {};
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  if (m[3]) return { from: Date.UTC(y, mo, Number(m[3])), to: Date.UTC(y, mo, Number(m[3]) + 1) };
+  return { from: Date.UTC(y, mo, 1), to: Date.UTC(y, mo + 1, 1) };
+}
+
+// stored broadcasts of icao first received in r; newest = latest airframes.io reception stored; null if the airport has no files
+async function storedHistory(icao, r) {
+  const res = await ghGet(`${GH}/git/trees/data?recursive=1`);
+  if (!res.ok) throw new Error(ghWhy(res.status));
+  const files = (await res.json()).tree.map((t) => ({ sha: t.sha, ...fileSpan(t.path, icao) })).filter((f) => f.from != null);
+  if (!files.length) return null;
+  const recs = [];
+  let newest = '';
+  await pool(files.filter((f) => f.from < r.end && f.to > r.start), 4, async (f) => {
+    const b = await ghGet(`${GH}/git/blobs/${f.sha}`);
+    if (!b.ok) throw new Error(ghWhy(b.status));
+    for (const line of (await b.text()).split('\n')) {
+      if (!line) continue;
+      const x = JSON.parse(line);
+      if (!x.src && x.last > newest) newest = x.last;
+      const t = Date.parse(x.first);
+      if (t >= r.start && t < r.end) recs.push({ ...x, rx: x.first, via: x.src || '', by: '' });
     }
-    hGroups = groupAtis(list);
+  });
+  return { recs, newest, oldest: Math.min(...files.map((f) => f.from)) };
+}
+
+// airframes.io broadcasts after the collector's last run: new ones are added, one already stored is extended
+function mergeLive(stored, live) {
+  const near = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 3 * 3600e3;
+  const out = [...stored];
+  for (const g of live) {
+    const s = stored.find((x) => !x.src && x.type === g.type && x.letter === g.letter && (near(g.first, x.first) || near(g.first, x.last)));
+    if (!s) { out.push(g); continue; }
+    if (g.last > s.last) s.last = g.last;
+    s.n += g.n;
+  }
+  return out;
+}
+
+async function loadHistory() {
+  const icao = $('#hIcao').value.trim().toUpperCase();
+  if (!ICAO_RE.test(icao)) { setStatus('#histStatus', 'Enter a 4-character ICAO code.', true); return; }
+  const now = Date.now();
+  const r = rangeOf($('#hRange').value, now);
+  const notes = [];
+  $('#hGo').disabled = true;
+  setStatus('#histStatus', `Loading ${icao} · ${rangeText(r)}…`);
+  try {
+    let st = null;
+    if (token) {
+      try {
+        st = await storedHistory(icao, r);
+        if (!st) notes.push(`${icao} is not collected, so 7 days from airframes.io`);
+        else if (st.oldest > r.start) notes.push(`stored from ${new Date(st.oldest).toISOString().slice(0, 10)}`);
+      } catch (e) {
+        notes.push(`stored history unavailable (${e.message}), so 7 days from airframes.io`);
+      }
+    } else if (r.start < now - 7 * DAY_MS) notes.push('airframes.io keeps 7 days; paste the token in Settings for up to a year');
+    const since = Math.max(r.start, now - WEEK_MS, st?.newest ? Date.parse(st.newest) + 1 : 0);
+    let recs = st ? st.recs : [];
+    if (since < r.end) {
+      const live = await afHistory(icao, new Date(since).toISOString());
+      recs = mergeLive(recs, live.groups.filter((g) => Date.parse(g.rx) < r.end));
+      if (live.cutoff) notes.push(st ? `nothing between ${zDate(new Date(since).toISOString())} and ${zDate(live.cutoff)} (airframes.io page cap)` : `only back to ${zDate(live.cutoff)}`);
+    }
+    hGroups = recs.sort((x, y) => y.rx.localeCompare(x.rx));
     hShown = 200;
-    hMeta = { icao, days, cutoff };
+    hMeta = { icao, r, notes };
     renderHistory();
   } catch (e) {
     setStatus('#histStatus', explain(e), true);
@@ -531,7 +637,7 @@ function shares(records, type) {
     const t = Date.parse(r.rx);
     const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
     const d = Math.max(0, Math.min(end - t, CAP_MS));
-    const key = ((type === 'ARR' ? r.arr : r.dep) || []).join('/') || '未解析';
+    const key = ((type === 'ARR' ? r.arr : r.dep) || []).join('/') || 'not parsed';
     sums.set(key, (sums.get(key) || 0) + d);
     total += d;
   });
@@ -540,17 +646,17 @@ function shares(records, type) {
 }
 
 function renderUsage() {
-  const charts = [['ARR', '落地跑道'], ['DEP', '起飛跑道']].map(([type, title]) => {
+  const charts = [['ARR', 'Landing runways'], ['DEP', 'Departure runways']].map(([type, title]) => {
     const s = shares(hGroups, type);
     if (!s.n) return null;
     return h('figure', { class: 'chart' },
-      h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: `　${s.n} 份 · 約 ${(s.total / 3600e3).toFixed(1)} 小時` })),
-      ...s.rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}：${(r.pct * 100).toFixed(1)}%，${(r.ms / 3600e3).toFixed(1)} 小時` },
+      h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · ${s.n} ATIS · about ${(s.total / 3600e3).toFixed(1)} h` })),
+      ...s.rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, ${(r.ms / 3600e3).toFixed(1)} h` },
         h('span', { class: 'bar-label', text: r.k }),
         h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
         h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
   }).filter(Boolean);
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: '時間占比：每份 ATIS 從第一次收到算到下一份，單份最多計 2 小時；沒人請求的時段會被低估。' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
 
@@ -559,13 +665,13 @@ function renderHistory() {
   const type = $('#hType').value;
   const q = $('#hSearch').value.trim().toUpperCase();
   const rows = hGroups.filter((r) => (!type || r.type === type) && (!q || r.text.toUpperCase().includes(q)));
-  const cover = hMeta.cutoff ? `；只取到 ${zDate(hMeta.cutoff)} 之後` : '';
-  setStatus('#histStatus', `${hMeta.icao} 近 ${hMeta.days} 天：${rows.length} 份 ATIS${rows.length !== hGroups.length ? `（共 ${hGroups.length}）` : ''}${cover}`);
+  const when = hMeta.r.long ? (iso) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z` : zDate; // a year spans two Decembers
+  setStatus('#histStatus', `${hMeta.icao} · ${rangeText(hMeta.r)}: ${rows.length} ATIS${rows.length !== hGroups.length ? ` (of ${hGroups.length})` : ''}${hMeta.notes.map((n) => ` · ${n}`).join('')}`);
   renderUsage();
   $('#hList').replaceChildren(...rows.slice(0, hShown).map((r) => h('li', {},
     h('details', { class: 'hrow' },
       h('summary', {},
-        h('span', { class: 'when', text: zDate(r.rx) }),
+        h('span', { class: 'when', text: when(r.rx) }),
         h('span', { class: 'type', text: r.type }),
         h('span', { class: 'letter sm', text: r.letter || '?' }),
         h('span', { class: 'l2', text: detailText(r) })),
@@ -582,7 +688,7 @@ function show(view) {
   if (view === 'history' && !$('#hIcao').value) $('#hIcao').value = fav[0] || '';
 }
 
-const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;，、]+/).filter((x) => ICAO_RE.test(x)))];
+const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;\uff0c\u3001]+/).filter((x) => ICAO_RE.test(x)))]; // also full-width comma and ideographic comma
 
 // #fav=RJCC,VHHH,RCSS replaces the favorites (Sean 2026-12-23: airports of the future flight plans, sent as a link in chat, never stored in a repo).
 // The hash never reaches the server; drop it so a reload or bookmark doesn't apply it again.
@@ -620,7 +726,7 @@ for (const b of document.querySelectorAll('.seg button')) b.addEventListener('cl
 $('#btnRefresh').addEventListener('click', loadBoard);
 $('#btnExpand').addEventListener('click', () => {
   expandAll = !expandAll;
-  $('#btnExpand').textContent = expandAll ? '收合全文' : '展開全文';
+  $('#btnExpand').textContent = expandAll ? 'Collapse all' : 'Expand all';
   renderBoard();
 });
 $('#btnSettings').addEventListener('click', () => openSettings());
@@ -640,7 +746,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, expandRunways, cleanText });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, expandRunways, cleanText, rangeOf, fileSpan, mergeLive });
 
 importFavFromHash();
 show('live');
