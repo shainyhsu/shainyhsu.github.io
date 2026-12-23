@@ -23,6 +23,7 @@ Copyright (c) 2026 Shainy Hsu. All rights reserved. See [LICENSE](LICENSE).
 
 Newest first. Times are Taiwan time (UTC+8). Also kept in [CHANGELOG.md](CHANGELOG.md).
 
+- V12 | 2026-12-23 08:30 | The D-ATIS page at /datis/ can take its favorite airports from a link (#fav=ICAO,…); the list is saved in the browser and the hash cleared, so it never reaches the server.
 - V11 | 2026-12-23 08:00 | Added an unlisted D-ATIS page at /datis/ (latest and 7-day D-ATIS from Airframes.io, queried in the browser); home page unchanged.
 - V10 | 2026-11-25 09:35 | The light/dark switch now also keeps <meta name="color-scheme"> in step with the theme, as Modern Web Guidance asks; colors and layout unchanged.
 - V9 | 2026-11-17 00:31 | Hiking Time Estimator renamed Hike Time Estimator & Walk Record Analysis in the list, page description, structured data and link-preview image, with a line on loading a walk record
