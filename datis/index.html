@@ -699,22 +699,46 @@ async function loadHistory() {
   }
 }
 
-// time share per runway set: interval from one record's rx to the next, capped at CAP_MS
-// time share per key among ARR (or DEP) records and combined ATIS records
+// time share per key. ARR (or DEP) records and combined ATIS records count from their rx to the next one of them, capped at CAP_MS.
+// Sean 2026-12-24 「有寫明就要收」: a record of the other type that states the key counts too, from its rx to the next record that
+// states it, but only for the time the first kind leaves empty (ZBAA's DEP ATIS states only part of the approach, so it must not
+// override the ARR one of the same hour; RJOA's single broadcast comes as DEP for hours with no ARR request)
 function shares(records, type, keyOf, w) {
-  const rs = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort((a, b) => a.rx.localeCompare(b.rx));
+  const byRx = (a, b) => a.rx.localeCompare(b.rx);
+  const own = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort(byRx);
+  const mine = new Set(own);
+  const stated = records.filter((r) => r.rx && (mine.has(r) || ![NOT_STATED, NOT_PARSED].includes(keyOf(r)))).sort(byRx);
+  const span = (list, i) => {
+    const t = Date.parse(list[i].rx);
+    const end = i + 1 < list.length ? Date.parse(list[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
+    return [t, t + Math.max(0, Math.min(end - t, CAP_MS))];
+  };
+  const ownSpans = own.map((r, i) => span(own, i)); // sorted, not overlapping
   const sums = new Map();
   let total = 0;
   let n = 0;
-  rs.forEach((r, i) => {
-    const t = Date.parse(r.rx);
-    const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
-    const d = inHours(t, t + Math.max(0, Math.min(end - t, CAP_MS)), w);
-    if (!w.all && !d) return;
+  const add = (r, d) => {
     const key = keyOf(r);
     sums.set(key, (sums.get(key) || 0) + d);
     total += d;
     n += 1;
+  };
+  ownSpans.forEach(([a, b], i) => {
+    const d = inHours(a, b, w);
+    if (w.all || d) add(own[i], d);
+  });
+  let p = 0; // first own span that ends after the current start
+  stated.forEach((r, i) => {
+    if (mine.has(r)) return;
+    let [a, b] = span(stated, i);
+    let d = 0;
+    while (p < ownSpans.length && ownSpans[p][1] <= a) p += 1;
+    for (let j = p; j < ownSpans.length && ownSpans[j][0] < b && a < b; j += 1) {
+      if (ownSpans[j][0] > a) d += inHours(a, Math.min(ownSpans[j][0], b), w);
+      a = Math.max(a, ownSpans[j][1]);
+    }
+    if (a < b) d += inHours(a, b, w);
+    if (d) add(r, d);
   });
   const rows = [...sums].map(([k, ms]) => ({ k, ms, pct: total ? ms / total : 0 })).sort((a, b) => b.ms - a.ms);
   return { n, total, rows };
@@ -770,10 +794,11 @@ function markUntil(groups) {
 
 // Sean 2026-12-23: approach and departure types next to the runways, shown only when some ATIS states them
 const NOT_STATED = 'not stated';
+const NOT_PARSED = 'not parsed';
 const USAGE = [
-  ['ARR', 'Landing runways', (r) => (r.arr || []).join('/') || 'not parsed'],
+  ['ARR', 'Landing runways', (r) => (r.arr || []).join('/') || NOT_PARSED],
   ['ARR', 'Approach types', (r) => (r.apch || []).join(', ') || NOT_STATED],
-  ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || 'not parsed'],
+  ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || NOT_PARSED],
   ['DEP', 'Departure types', (r) => (r.dpt || []).join(', ') || NOT_STATED],
 ];
 function renderUsage(w) {
@@ -788,7 +813,7 @@ function renderUsage(w) {
         h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
         h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
   }).filter(Boolean);
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each; hours when nobody requested D-ATIS are undercounted.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. Hours with no ARR (or DEP) ATIS are filled by one of the other kind where it states the item; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
 
