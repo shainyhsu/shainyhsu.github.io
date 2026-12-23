@@ -17,7 +17,7 @@
 | 魯地圖檔（步程試算離線地圖用，Rudy Map file） | rudymap | index.html（35，短頁）＋.github/workflows/publish.yml＋.github/scripts/publish.py；網站另有 MOI_OSM_Taiwan_TOPO_Rudy.pmtiles、manifest.json、LICENSE.txt（只在 Pages 部署裡，不進 git） | V1 |
 | Multi-Route Profile Comparison（路線剖面比較） | multi-route-profile-comparison | index.html（3,109） | V28 |
 | Leverage Check（上山籌碼評估） | Leveraged-Outdoor-Strategy | index.html（2,326）、member.html（361）、apps-script/Code.gs | V38 |
-| D-ATIS 查詢（私人用，不列在首頁、不進 sitemap） | datis（private，Free 方案不能開 Pages）；網頁放本 repo datis/index.html，與 datis repo 的 docs/index.html 逐位元組相同（Sean 2026-12-23 選 A）；狀態檔在 datis/.ai | datis/index.html（857） | V3 |
+| D-ATIS 查詢（私人用，不列在首頁、不進 sitemap） | datis（private，Free 方案不能開 Pages）；網頁放本 repo datis/index.html，與 datis repo 的 docs/index.html 逐位元組相同（Sean 2026-12-23 選 A）；狀態檔在 datis/.ai | datis/index.html（868） | V3 |
 | BTC & Gold Live Rates、Jet A Fuel Calculator、File to Markdown | markets、fuel、file2md | 見各自 repo 的 .ai/00 | V21、V16、V20 |
 
 頁面網址一律為 https://shainyhsu.github.io/<repo>/。

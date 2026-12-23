@@ -427,8 +427,19 @@ function ago(iso) {
   if (hr < 48) return `${hr} h ago`;
   return `${Math.floor(hr / 24)} days ago`;
 }
-function freshness(iso) {
-  const m = (Date.now() - Date.parse(iso)) / 60000;
+// issue time of a broadcast: its HHMMZ on the latest day not after the reception (10 min allowed for clock skew),
+// so "2350Z" received at 0010Z is the day before; no HHMM -> the reception time
+function issuedAt(a) {
+  const rx = Date.parse(a.rx);
+  const m = /^([01]\d|2[0-3])([0-5]\d)$/.exec(a.issued || '');
+  if (!m || !Number.isFinite(rx)) return rx;
+  const d = new Date(rx);
+  const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), Number(m[1]), Number(m[2]));
+  return t > rx + 10 * 60e3 ? t - DAY_MS : t;
+}
+// Sean 2026-12-23 18:47: age counts from the issue time HHMMZ, not the reception; stale over 90 min, old over 12 h
+function freshness(a) {
+  const m = (Date.now() - issuedAt(a)) / 60000;
   if (!Number.isFinite(m) || m <= 90) return { cls: '', label: '' };
   if (m <= 720) return { cls: 'stale', label: 'stale' };
   return { cls: 'old', label: 'old' };
@@ -440,7 +451,7 @@ const viaText = (a) => [a.by && `requested by ${a.by}`, a.via, a.n > 1 ? `receiv
 
 // ---- live view ----
 function atisBlock(a, open) {
-  const fr = freshness(a.rx);
+  const fr = freshness(a);
   return h('details', { class: `atis ${fr.cls}`, open: open || expandAll },
     h('summary', {},
       h('span', { class: 'letter', text: a.letter || '?', 'aria-label': `Information ${a.letter || 'unknown'}` }),
@@ -847,7 +858,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness });
 
 importFavFromHash();
 show('live');
