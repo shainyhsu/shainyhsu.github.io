@@ -78,6 +78,9 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .warn { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); font-size: .88rem; }
 .row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .row label { display: grid; gap: 4px; font-size: .85rem; color: var(--text-2); }
+.row label.wide { grid-column: span 2; }
+.hours { display: flex; align-items: center; gap: 4px; }
+.hours select { flex: 1; min-width: 5.2rem; }
 .usage { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
 .chart { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .chart figcaption { margin-bottom: 6px; font-size: .92rem; }
@@ -91,8 +94,8 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .note { margin: 0; font-size: .8rem; grid-column: 1 / -1; }
 .hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .hlist li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
-.hrow > summary { display: grid; grid-template-columns: max-content max-content max-content; align-items: center; gap: 4px 12px; padding: 6px 0; }
-.hrow > summary .l2 { grid-column: 1 / -1; font: .85rem var(--mono); color: var(--text-2); }
+.hrow > summary { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 6px 0; }
+.hrow > summary .l2 { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; font: .85rem var(--mono); color: var(--text-2); }
 .when { font: .9rem var(--mono); white-space: nowrap; }
 footer { padding: 0 16px 24px; text-align: center; color: var(--text-2); font-size: .8rem; }
 dialog { width: min(92vw, 440px); padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
@@ -137,6 +140,7 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
           <option value="6m">6 months</option><option value="1y">1 year</option>
         </select></label>
         <label>Type<select id="hType"><option value="">All</option><option>ARR</option><option>DEP</option><option>ATIS</option></select></label>
+        <label class="wide">Hours (Z)<span class="hours"><select id="hFrom" aria-label="From hour, UTC"></select>–<select id="hTo" aria-label="To hour, UTC"></select></span></label>
       </div>
       <div class="actions"><button type="button" id="hGo" class="btn primary">Load history</button></div>
       <input id="hSearch" type="search" placeholder="Search the text, e.g. CLSD, WS, LDA" autocomplete="off" spellcheck="false" aria-label="Search the text">
@@ -253,8 +257,12 @@ function norm(text) {
     .replace(/\bILS\/?DME\b/g, 'ILS/DME').replace(/\bPARL\b/g, 'PARALLEL').replace(/\bINST(?:RUMENT)?\b/g, 'INSTR').replace(/\bVI?SL\b/g, 'VISUAL')
     .replace(/\s+/g, ' ');
 }
+// a later plan is not what is in use: "FM TIME 2035 EXP RWY 16L AND R FOR ARRS AND DEPS WIND: ...", "FROM 2000 EXP ...";
+// cut from the time to the end of the sentence or the next "LABEL:"
+const LATER = /\b(?:FM|FROM|AFTER)\s+(?:TIME\s+)?\d{4}Z?\b.*?(?=\.\s|\.$|\s[A-Z]+(?:\s[A-Z]+)?:|$)/g;
+const nowText = (text) => norm(text).replace(LATER, ' ');
 const TOKEN = String.raw`(?:0?[1-9]|[12]\d|3[0-6])(?!\d)(?:\s?[LRC](?![A-Z])(?:\/[LRC](?![A-Z]))*)?`;
-const LIST = String.raw`${TOKEN}(?:\s*(?:\/|,|&|AND)\s*(?:RWYS?\s*)?${TOKEN})*`;
+const LIST = String.raw`${TOKEN}(?:\s*(?:\/|,|&|AND)\s*(?:RWYS?\s*)?(?:${TOKEN}|[LRC](?![A-Z0-9])))*`;
 const RW = String.raw`(?:RWYS?|RYS?|RUNWAYS?)`;
 const APCH_TYPE = String.raw`(?:ILS\/DME|ILS|RNP|RNAV|VOR|LOC|LDA|GLS|NDB|VISUAL|INSTR)`;
 const APCH_ONE = String.raw`${APCH_TYPE}(?:\s[A-Z](?![A-Z]))?`; // "RNAV Z"
@@ -273,14 +281,17 @@ const DEP_C = String.raw`\bRNAV\s+(?:DEP(?:ARTURE)?S|SIDS?)\b`;
 // "RNAV Z OR Y OR ILS" -> "RNAV Z/Y or ILS"; "ILS, RNAV, OR VISUAL" -> "ILS or RNAV or VISUAL"
 const altText = (s) => s.replace(/\s+OR\s+([A-Z])(?![A-Z])/g, '/$1').replace(/\s*,\s*(?:OR\s+)?|\s+OR\s+/g, ' or ');
 
-// "05/34R" -> ["05","34R"]; "34 L/R" -> ["34L","34R"]; "05L AND RWY05R" -> ["05L","05R"]
+// "05/34R" -> ["05","34R"]; "34 L/R" -> ["34L","34R"]; "05L AND RWY05R" -> ["05L","05R"]; "34L AND R" -> ["34L","34R"]
 function expandRunways(list) {
   const s = (list || '').toUpperCase().replace(/RUNWAYS?|RWYS?|RYS?/g, ' ');
   const out = [];
-  for (const m of s.matchAll(/(\d{1,2})(?!\d)\s*([LRC](?:\s*\/\s*[LRC])*)?(?![A-Z])/g)) {
+  let last = '';
+  for (const m of s.matchAll(/(\d{1,2})(?!\d)\s*([LRC](?:\s*\/\s*[LRC])*)?(?![A-Z])|\b([LRC])\b/g)) {
+    if (m[3]) { if (last) out.push(last + m[3]); continue; }
     const n = Number(m[1]);
     if (n < 1 || n > 36) continue;
     const num = String(n).padStart(2, '0');
+    last = num;
     if (m[2]) for (const side of m[2].split('/')) out.push(num + side.trim());
     else out.push(num);
   }
@@ -288,7 +299,7 @@ function expandRunways(list) {
 }
 
 function parseRunways(text) {
-  const t = norm(text);
+  const t = nowText(text);
   const arr = new Set();
   const dep = new Set();
   const add = (set, list) => expandRunways(list).forEach((r) => set.add(r));
@@ -298,6 +309,10 @@ function parseRunways(text) {
   each(String.raw`\b(?:LDG|LNDG|LANDING|ARRIVALS?|ARR)\s*,?\s*${RW}\s*(${LIST})`, (m) => add(arr, m[1]));
   each(String.raw`\b(?:DEP|DEPG|DEPTG|DEPARTING|DEPARTURES?)\s*,?\s*${RW}\s*(${LIST})`, (m) => add(dep, m[1]));
   each(String.raw`\bUSING\s+${RW}\s*(${LIST})`, both);
+  each(String.raw`\b${RW}:?\s*(${LIST})\s+FOR\s+ARR(?:IVAL)?S?\s+AND\s+DEP(?:ARTURE)?S?\b`, both);
+  each(String.raw`\b${RW}:?\s*(${LIST})\s+FOR\s+ARR(?:IVAL)?S?\b`, (m) => add(arr, m[1]));
+  each(String.raw`\b${RW}:?\s*(${LIST})\s+FOR\s+DEP(?:ARTURE)?S?\b`, (m) => add(dep, m[1]));
+  each(String.raw`\bDEP(?:ARTURE)?S?\s+IN\s+(?:PROG(?:RESS)?|USE)\s*,?\s*${RW}\s*(${LIST})`, (m) => add(dep, m[1]));
   each(String.raw`\b${RW}\s*(${LIST})\s+IN\s+USE\b`, both);
   // TW "RWY05R ARR/DEP"; JP "RWY 34L DEP RWY 05" rejected (DEP opens the next clause)
   each(String.raw`\b${RW}\s*(${LIST})\s+(ARR\/DEP|ARR|DEP)\b(?!\s*(?:${RW}\s*\d|FREQ\b))`, (m) => {
@@ -320,7 +335,7 @@ function matchesOf(t, list) {
 function parseApproach(text) {
   const name = (simul, type, v) => `${simul ? 'SIMUL ' : ''}${type}${v ? ` ${v}` : ''}`;
   const rwys = (s) => expandRunways(s).join('/');
-  const found = matchesOf(norm(text), [
+  const found = matchesOf(nowText(text), [
     [APCH_A, (m) => `${name(m[1], m[2], m[3])} ${rwys(m[4])}`],
     [APCH_B, (m) => `${name('', m[1], m[2])} ${rwys(m[3])}`],
     [APCH_C, (m) => m[1]],
@@ -335,7 +350,7 @@ function parseApproach(text) {
 
 // departure modes and procedures the ATIS states, e.g. ["INDEPENDENT PARALLEL DEPARTURES"]
 function parseDeparture(text) {
-  const found = matchesOf(norm(text), [
+  const found = matchesOf(nowText(text), [
     [DEP_A, (m) => `${m[1]}DEPARTURES`],
     [DEP_B, (m) => `${m[1]}DEPARTURES VIA ${m[2]}`],
     [DEP_C, () => 'RNAV DEPARTURES'],
@@ -657,6 +672,7 @@ async function loadHistory() {
       if (live.cutoff) notes.push(st ? `nothing between ${zDate(new Date(since).toISOString())} and ${zDate(live.cutoff)} (airframes.io page cap)` : `only back to ${zDate(live.cutoff)}`);
     }
     hGroups = recs.sort((x, y) => y.rx.localeCompare(x.rx));
+    markUntil(hGroups);
     hShown = 200;
     hMeta = { icao, r, notes };
     renderHistory();
@@ -669,20 +685,51 @@ async function loadHistory() {
 
 // time share per runway set: interval from one record's rx to the next, capped at CAP_MS
 // time share per key among ARR (or DEP) records and combined ATIS records
-function shares(records, type, keyOf) {
+function shares(records, type, keyOf, w) {
   const rs = records.filter((r) => r.rx && (r.type === type || r.type === 'ATIS')).sort((a, b) => a.rx.localeCompare(b.rx));
   const sums = new Map();
   let total = 0;
+  let n = 0;
   rs.forEach((r, i) => {
     const t = Date.parse(r.rx);
     const end = i + 1 < rs.length ? Date.parse(rs[i + 1].rx) : Math.min(Date.now(), t + CAP_MS);
-    const d = Math.max(0, Math.min(end - t, CAP_MS));
+    const d = inHours(t, t + Math.max(0, Math.min(end - t, CAP_MS)), w);
+    if (!w.all && !d) return;
     const key = keyOf(r);
     sums.set(key, (sums.get(key) || 0) + d);
     total += d;
+    n += 1;
   });
   const rows = [...sums].map(([k, ms]) => ({ k, ms, pct: total ? ms / total : 0 })).sort((a, b) => b.ms - a.ms);
-  return { n: rs.length, total, rows };
+  return { n, total, rows };
+}
+
+// Sean 2026-12-23: statistics for the same UTC hours every day, e.g. 0200–0300Z or 0000–0400Z; "to" at or before "from" runs past midnight
+function hourWindow() {
+  const from = Number($('#hFrom').value);
+  const to = Number($('#hTo').value);
+  const len = (to - from + 24) % 24 || 24;
+  const hh = (x) => `${String(x).padStart(2, '0')}00`;
+  return { from, len, all: len === 24, text: `${hh(from)}–${hh(to)}Z` };
+}
+// ms of [t0, t1) inside the daily window
+function inHours(t0, t1, w) {
+  if (w.all) return Math.max(0, t1 - t0);
+  let sum = 0;
+  for (let d = Math.floor(t0 / DAY_MS) * DAY_MS - DAY_MS; d < t1; d += DAY_MS) {
+    const a = d + w.from * 3600e3;
+    sum += Math.max(0, Math.min(t1, a + w.len * 3600e3) - Math.max(t0, a));
+  }
+  return sum;
+}
+// end of each broadcast for the hour filter of the list: the next one of the same type, at most CAP_MS later
+function markUntil(groups) {
+  const next = {};
+  for (const r of groups) { // newest first
+    const t = Date.parse(r.rx);
+    r.until = Math.min(next[r.type] ?? Infinity, t + CAP_MS, Math.max(t, Date.now()));
+    next[r.type] = t;
+  }
 }
 
 // Sean 2026-12-23: approach and departure types next to the runways, shown only when some ATIS states them
@@ -693,9 +740,9 @@ const USAGE = [
   ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || 'not parsed'],
   ['DEP', 'Departure types', (r) => (r.dpt || []).join(', ') || NOT_STATED],
 ];
-function renderUsage() {
+function renderUsage(w) {
   const charts = USAGE.map(([type, title, keyOf]) => {
-    const s = shares(hGroups, type, keyOf);
+    const s = shares(hGroups, type, keyOf, w);
     if (!s.n || s.rows.every((r) => r.k === NOT_STATED)) return null;
     const lab = Math.max(...s.rows.map((r) => r.k.length)); // label column fits the longest label, so bars share one start
     return h('figure', { class: lab > 12 ? 'chart stack' : 'chart', style: `--lab:${lab}` },
@@ -713,10 +760,11 @@ function renderHistory() {
   if (!hMeta) return;
   const type = $('#hType').value;
   const q = $('#hSearch').value.trim().toUpperCase();
-  const rows = hGroups.filter((r) => (!type || r.type === type) && (!q || r.text.toUpperCase().includes(q)));
+  const w = hourWindow();
+  const rows = hGroups.filter((r) => (!type || r.type === type) && (!q || r.text.toUpperCase().includes(q)) && (w.all || inHours(Date.parse(r.rx), r.until, w) > 0));
   const when = hMeta.r.long ? (iso) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z` : zDate; // a year spans two Decembers
-  setStatus('#histStatus', `${hMeta.icao} · ${rangeText(hMeta.r)}: ${rows.length} ATIS${rows.length !== hGroups.length ? ` (of ${hGroups.length})` : ''}${hMeta.notes.map((n) => ` · ${n}`).join('')}`);
-  renderUsage();
+  setStatus('#histStatus', `${hMeta.icao} · ${rangeText(hMeta.r)}${w.all ? '' : ` · ${w.text} daily`}: ${rows.length} ATIS${rows.length !== hGroups.length ? ` (of ${hGroups.length})` : ''}${hMeta.notes.map((n) => ` · ${n}`).join('')}`);
+  renderUsage(w);
   $('#hList').replaceChildren(...rows.slice(0, hShown).map((r) => h('li', {},
     h('details', { class: 'hrow' },
       h('summary', {},
@@ -787,6 +835,10 @@ $('#filter').addEventListener('keydown', (ev) => {
 $('#hGo').addEventListener('click', loadHistory);
 $('#hIcao').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory(); });
 $('#hType').addEventListener('change', renderHistory);
+for (let i = 0; i < 24; i += 1) $('#hFrom').add(new Option(`${String(i).padStart(2, '0')}00`, String(i)));
+for (let i = 1; i <= 24; i += 1) $('#hTo').add(new Option(`${String(i).padStart(2, '0')}00`, String(i), i === 24, i === 24));
+$('#hFrom').addEventListener('change', renderHistory);
+$('#hTo').addEventListener('change', renderHistory);
 $('#hSearch').addEventListener('input', renderHistory);
 $('#hMore').addEventListener('click', () => { hShown += 200; renderHistory(); });
 document.addEventListener('visibilitychange', () => {
@@ -795,7 +847,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours });
 
 importFavFromHash();
 show('live');
