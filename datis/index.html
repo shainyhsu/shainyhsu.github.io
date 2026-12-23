@@ -154,6 +154,11 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
       <li>其他機場直接在篩選框輸入 ICAO 查詢</li>
       <li>清單只存在這台裝置的瀏覽器</li>
     </ul>
+    <label>atis.guru 備援 token（GitHub，只讀 datis）<input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <ul class="hint">
+      <li>airframes.io 7 天內查不到的機場，自動帶出排程在 09／39 分從 atis.guru 抓到的那份</li>
+      <li>token 只存在這台裝置的瀏覽器；清空後儲存即刪除</li>
+    </ul>
     <div class="actions">
       <button value="save" class="btn primary">儲存</button>
       <button value="cancel" class="btn" formnovalidate>取消</button>
@@ -179,6 +184,12 @@ function loadFav() {
 }
 function saveFav(v) { try { localStorage.setItem('datis.fav', JSON.stringify(v)); } catch { /* memory only */ } }
 let fav = loadFav();
+// read-only GitHub token for the atis.guru fallback the collector writes to the private repo (Sean 2026-12-23)
+const GURU_URL = 'https://api.github.com/repos/shainyhsu/datis/contents/guru.json?ref=data';
+function loadToken() { try { return localStorage.getItem('datis.token') || ''; } catch { return ''; } }
+function saveToken(t) { try { if (t) localStorage.setItem('datis.token', t); else localStorage.removeItem('datis.token'); } catch { /* memory only */ } }
+let token = loadToken();
+let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
 let lastLoad = 0;
 let expandAll = false;
@@ -206,6 +217,18 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
     while (next < items.length) await fn(items[next++]);
   }));
+}
+
+// atis.guru fallback: guru.json from the collector's last run (09/39), read from the private repo with the token
+async function loadGuru() {
+  if (!token) { guru = null; return; }
+  try {
+    const res = await fetch(GURU_URL, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+    if (res.ok) guru = await res.json();
+    else guru = { error: res.status === 401 ? 'token 無效或已過期' : res.status === 404 ? '讀不到（token 沒有 datis 權限，或排程還沒跑過）' : `GitHub 回應 ${res.status}` };
+  } catch (e) {
+    guru = { error: `連不到 GitHub：${e.message || e}` };
+  }
 }
 
 // ---- D-ATIS text parsing (formats seen 2026-12-22: JP, TW, HK, KR, SG, UK, US) ----
@@ -370,12 +393,26 @@ function atisBlock(a, open) {
     h('p', { class: 'by muted', text: viaText(a) }));
 }
 
+// when airframes.io has nothing: the collector's atis.guru copy (Sean 2026-12-23: automatic, no button to press)
+function guruBlock(icao, open) {
+  if (!token) return [h('p', { class: 'muted', text: '在「常用機場」貼上 token，就會自動帶出 atis.guru 的資料。' })];
+  if (!guru) return [h('p', { class: 'muted', text: '讀取 atis.guru 備援…' })];
+  if (guru.error) return [h('p', { class: 'warn', text: `atis.guru 備援：${guru.error}` })];
+  const g = guru.airports?.[icao];
+  if (!g) return [h('p', { class: 'muted', text: 'atis.guru 備援：排程上一輪沒有抓這個機場。' })];
+  if (g.error) return [h('p', { class: 'warn', text: `atis.guru 備援：${zTime(g.checked)} 讀取失敗（${g.error}）` })];
+  if (!g.atis?.length) return [h('p', { class: 'muted', text: `atis.guru 也沒有（${zTime(g.checked)} 查）。` })];
+  const list = g.atis.map((a) => ({ ...a, rx: a.first, via: 'atis.guru' })).sort((x, y) => y.rx.localeCompare(x.rx));
+  return [h('p', { class: 'muted', text: `以下為 atis.guru，${zTime(g.checked)} 抓取` }), ...latestByType(list).map((a) => atisBlock(a, open))];
+}
+
 function card(icao, e, open) {
   const body = [];
   if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: '查詢中…' }));
   else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
-  else if (e.status === 'none') body.push(h('p', { class: 'muted', text: '7 天內 airframes.io 沒收到這個機場的 D-ATIS（可能沒有 D-ATIS，或沒人請求）。atis.guru 會保留它收過的最後一份。' }));
-  const fallback = e && (e.status === 'none' || e.status === 'error'); // Sean 2026-12-23: not found -> atis.guru
+  else if (e.status === 'none') body.push(h('p', { class: 'muted', text: '7 天內 airframes.io 沒收到這個機場的 D-ATIS（可能沒有 D-ATIS，或沒人請求）。' }));
+  const fallback = e && (e.status === 'none' || e.status === 'error');
+  if (fallback) body.push(...guruBlock(icao, open));
   for (const a of e?.latest || []) body.push(atisBlock(a, open));
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
@@ -385,7 +422,7 @@ function card(icao, e, open) {
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, '重查'),
       h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, '7 天歷史'),
-      fallback ? h('a', { class: 'btn primary', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: '到 atis.guru 查 ↗' }) : null));
+      fallback ? h('a', { class: 'btn quiet', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: 'atis.guru 網頁 ↗' }) : null));
 }
 
 function renderBoard() {
@@ -439,6 +476,8 @@ async function loadBoard() {
   renderBoard();
   const t0 = Date.now();
   await pool([...fav], 3, queryLatest);
+  const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status));
+  if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
   setStatus('#liveStatus', `${zTime(new Date().toISOString())} 查詢完成（${((Date.now() - t0) / 1000).toFixed(1)} 秒）· 有 D-ATIS ${ok}／${fav.length}`);
   $('#btnRefresh').disabled = false;
@@ -562,16 +601,18 @@ function importFavFromHash() {
 
 function openSettings(msg = '') {
   $('#cfgForm').fav.value = fav.join(', ');
+  $('#cfgForm').token.value = token;
   $('#cfgMsg').textContent = msg;
   $('#dlg').showModal();
 }
 
 $('#dlg').addEventListener('close', () => {
   if ($('#dlg').returnValue !== 'save') return;
+  token = $('#cfgForm').token.value.trim();
+  saveToken(token);
+  guru = null;
   const next = parseIcaos($('#cfgForm').fav.value);
-  if (!next.length) return;
-  fav = next;
-  saveFav(fav);
+  if (next.length) { fav = next; saveFav(fav); }
   loadBoard();
 });
 $('#btnReset').addEventListener('click', () => { $('#cfgForm').fav.value = DEFAULT_FAV.join(', '); });
