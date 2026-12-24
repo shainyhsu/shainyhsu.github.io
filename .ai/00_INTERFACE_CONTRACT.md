@@ -81,8 +81,8 @@
 
 - 純前端運算：所有計算在瀏覽器完成，無自架伺服器。對外連線僅：DEM 圖磚（osmhacktw.github.io）、JSZip（cdnjs）、Umami 計數、分享短連結（瀏覽器端加密後存 Google 表單／試算表，金鑰留在網址 # 之後）、籌碼評估隊員填表（Google Apps Script）。
 - Umami 計數（2026-12-06 起，三個戶外工具，共用網站 ID 63c8bf83…，以網址區分工具）：標籤一律 data-domains="shainyhsu.github.io"、data-exclude-search="true"、data-exclude-hash="true"；事件 hike-file、hike-export（as、of）、hike-share（as）、hike-walk、hike-fit（as）、profile-file、profile-route2、profile-export（as）、profile-share（as）、leverage-start、leverage-trip、leverage-form、leverage-export（as），只帶固定代號；Umami 改動不寫進 README.md、CHANGELOG.md，也不加版本行；上山籌碼評估只在領隊頁 index.html，member.html 不載入。瀏覽器 localStorage 有 umami.disabled 就不送（總首頁 ?notrack=1 設定、?notrack=0 移除，同網域所有工具生效）。
-- 離線優先：〔目標，未實作〕目前無 Service Worker、無 manifest；狀態存 localStorage，未用 IndexedDB／OPFS。
-- Baseline 目標：Baseline Widely Available（MWG 1.0 預設）。新 UI 優先用 `<dialog>`、CSS Grid／Subgrid；Popover API 2025-01-27 才進入 Newly available、2027-07-27 才進入 Widely，採用時須照 MWG 指南附備援；目前三頁都還沒用到 `<dialog>`／Popover。
+- 離線：步程試算 V132 起有 sw.js（導覽到本頁 4 秒沒回應改用存的，其他檔有存就用存的）；導航圖的離線地圖存 Cache Storage，用時讀進記憶體（V133 修正一、五）；計畫狀態存 localStorage（ctp.v45，實走紀錄 ctp.v45.act），未用 IndexedDB／OPFS；沒有 Web App Manifest。（2026-12-24 改成現況）
+- Baseline 目標：Baseline Widely Available（MWG 1.0 預設）。新 UI 優先用 `<dialog>`、CSS Grid／Subgrid；Popover API 2025-01-27 才進入 Newly available、2027-07-27 才進入 Widely，採用時須照 MWG 指南附備援；步程試算導航圖用 `<dialog>`（V133）；三頁都還沒用 Popover。（2026-12-24 改成現況）
 - 外部腳本：一律鎖版本並加 SRI（integrity＋crossorigin="anonymous"＋referrerpolicy="no-referrer"），雜湊須與 npm 套件原檔逐位元一致。2026-11-25 起：步程試算 JSZip（靜態）、路線剖面比較 JSZip（讀 KMZ 才動態載入）、markets Chart.js 4.6.2、file2md 五個函式庫。
 - 深淺色：`<meta name="color-scheme">` 預設 dark，開頁腳本與切換鈕同步更新；CSS 仍以 data-theme 決定顏色。改用 :has(meta) 對應與 light-dark()，要等各頁 Safari 最低版本到 15.4／17.5。
 
@@ -94,3 +94,19 @@
 - 目標欄位尚未實作：weatherFactor、loadFactor（雨天與背重已折進 estMinutes，未拆出）、fatigueIndex（疲勞池已於 v58 移除，須 Shainy 先定義）。
 - 路線剖面比較只用分段時間算每 20 m 步速與 η，不重寫 GPX 解析或步程計算；兩邊長度不同時照比例對應，差 >10% 或高度變化對不上時在負荷表提示。
 - 現況差距：路線剖面比較自有 parseXml()，與步程試算 parseTrackText() 重複；籌碼評估目前不讀路線資料，需求軸由使用者評分。
+
+## 五、可回溯山域時間系統資料契約 v0（[Unverified]，未實作）
+
+- 依據：Shainy 2026-12-24 11:30 逐字「這是我接下來想要發展的方向」（附兩份檔：另一個 LLM 的四階段修改方向；「步程試算 V145｜最新獨創發展與超越路線研究備忘」）。目的：步程試算的每個時間都追溯得到來源；計畫、實際、修訂三條時間線並存，互不覆蓋。
+- 通則：
+  - 時間：ISO 8601 帶 +08:00（例 2026-12-26T08:22+08:00）。頁面內部照舊用當天分鐘（schedule() 的 arr／dep），存檔與匯出才換成 ISO。
+  - 位置：路線公里 d（m，與 cp.d 同軸，20 m 格點）；離路線距離與定位精度用 m。
+  - 缺值：null，畫面寫「無資料」；不得拿別條時間線的值補（沒有實際抵達，就不把計畫抵達當實際）。
+  - 每筆帶 schema "tsys/0" 與頁面版本（V 號）；物件之間用 planId 連，修訂另有 revId。
+  - 存放：只存這台裝置（localStorage 新鍵或 IndexedDB，實作時定）；短連結、JSON、GPX 預設不帶（02〔決定｜時間系統資料的存放〕）。學生軌跡衍生的事件與結果同 D5，不進 repo。
+- 物件一 計畫快照 PlanSnap（出發前或每次修訂後存一份，存了不改）：planId、takenAt、appVersion；route｛點數、總長 m、座標雜湊（planState() 的座標）｝；params｛速度模型（Lorentz 群體曲線或預設）、背負、天候、地形段 η（TRAIL_ETA）、每小時短休、餘裕 S.margin、有沒有設最晚抵達（只記有無，S.deadline 的值不出這台裝置）｝；days[]｛date、startMin｝（V138 多日）；points[]｛pointId＝cp.id、kind、d、name、planArr、planDep、stopMin｝（schedule() 的 arr、dep、cp.stop）。
+- 物件二 實走事件 WalkEvent（只增不改）：eventId、planId、t、type＝arrive／depart／stop_start／stop_end／gap_start／gap_end（斷訊）／off_route／on_route（偏航狀態轉換）／mark（使用者在頁面上按）；pointId（arrive、depart 才有；離點 150 m 內才算到過，同盲點二 2a）；d（偏離段為 null）；distToRoute、acc（m）；source＝gpx（回來匯入的紀錄，actData()）／live（導航頁前景定位）／user；reason（例「連續 2 次 > 80 m」）。網頁在背景不定位，live 事件會缺段，以 gpx 為主。
+- 物件三 現場修訂 Revision（只增不改）：revId、planId、parentRevId（形成版本樹）、t、change（改名／大休／新增點／刪除點／移動點／出發時間／路線，對應 navPush() 的 label）、affected[]｛pointId、planArr 前後差（分）｝、reason（使用者填，空白＝無資料）、lastEventId（修訂當下已知的最後一筆事件）。由 navPush() 的路線快照延伸；現況只在記憶體留 30 筆，重開頁面就沒了。
+- 物件四 光線狀態 Light（跟著快照或修訂算）：refId（planId 或 revId）、pointId 或 [d0, d1]、t、state＝day／twilight／dark／shade（skyFC() 的 ls 0／1／2／3，即 lightState() 加 litAt()）、terr（c.sun.terr；地形遮蔽沒算成功記 null，畫面寫「無資料」）、dem（地形來源與版本）。
+- 物件五 驗證結果 Eval（行程後算，不回寫模型，D3）：planId、revId（比的是哪一版）、points[]｛planArr、revArr、actArr 與兩兩差值｝；各段誤差分成移動、短休、長休、斷訊；bias（早到為負、晚到為正，看是否集中一側）；scope｛紀錄筆數、路段類型、同路線或跨路線｝。結果只寫專案文件。
+- 偏航狀態機 v0（步程試算導航，V146 實作，[Unverified]）：在路線上 → 偏離：精度 ≤ NAV_ACC（100 m）的定位連續 2 次離路線 > NAV_OFF（80 m）；偏離 → 在路線上：一次 ≤ NAV_BACK（50 m）；兩者之間照原狀態。狀態決定上方資訊列與最近點白圈；轉換寫成 WalkEvent off_route／on_route（事件存檔實作後）。
