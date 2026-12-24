@@ -121,7 +121,7 @@
 - [Dead End 27｜導航圖讓 MapLibre 自己把地圖中心貼地（centerClampedToGround）再用 easeTo 跟著走] 2026-12-16 V133：縮放超過地形圖塊最細一級（12）時，MapLibre 每一幀用放大的圖塊讀中心高度，陡坡上和它畫出的地形（queryTerrainElevation）差到 420 m，鏡頭鑽進山裡、定位點跑到畫面上方。改成地圖關掉 centerClampedToGround，每幀 jumpTo 帶 elevation＝腳下的 queryTerrainElevation（同 V128 環繞圖的做法）。另：逐幀趨近的步長要依時間算，依幀數算在慢的手機上會走很久。
 - [Dead End 28｜下載的魯地圖區域檔讓 sw.js 依位元組範圍一張一張回應] 2026-12-16 V132／V133：PMTiles 讀圖磚是對區域檔發位元組範圍請求；sw.js 每次都先在快取查一次整個存檔（13.6 MB）再切片。Chromium 正常；Shainy 的 iPad 離線開導航圖要 1–2 分鐘才出圖（原因 [Unverified]）。改成頁面在 Cache Storage 找到下載過的區域檔就一次讀進記憶體，以同一網址登記給 pmtiles，圖磚在頁面內切（rmMem()，V133 修正，PR #47）。不要再讓大檔的範圍請求逐次經 sw.js 回查快取。
 - [Dead End 29｜導航圖跟隨時，捏合或旋轉只暫停 1.5 秒再飛回；拖曳結束後把中心高度跳到地面] 2026-12-16 V133：捏合、旋轉後跟隨沒停，下一次羅盤或定位一來，相機在 1.5 秒後飛回你的位置（Chromium 量到捏合後又移 345.8 m、旋轉後 83.3 m）；拖曳結束後 jumpTo({ elevation }) 讓相機跳一下。Shainy 2026-12-17：「手指放開，畫面又會跑掉，不是停在手指放掉想停的位置。」改成任何手勢一開始就停止跟隨、由 MapLibre 把中心貼地（手勢結束時移中心不移相機）、停掉放開後的滑行（navFree()，PR #48）。
-- [Dead End 30｜用 ETag 判斷魯地圖官方檔有沒有新版] 2026-12-17 rudymap V1：rudymap.tw 把同一個檔轉到不同鏡像站（rudy.peakitcdn.com、CloudFront、另兩台），每台的 ETag 與日期都不同（同一個 2026.12.17 版：06:33 是 "80944a…-64"、19:17，07:11 是 "6b22cff9-13b71bd3"、17:52，07:14 又是另一個）。快取鍵含 ETag，07:11 那次沒對上，又向 rudymap.tw GET 了一次整檔，違反「每版只 GET 一次」。改成只比大小（V1 修正，07:15）；同大小的新版要等大小變了才會抓。
+- [Dead End 30｜用 ETag 判斷魯地圖官方檔有沒有新版] 2026-12-17 rudymap V1：rudymap.tw 把同一個檔轉到不同鏡像站（rudy.peakitcdn.com、CloudFront、另兩台），每台的 ETag 與日期都不同（同一個 2026.12.17 版：06:33 是 "80944a…-64"、19:17，07:11 是 "6b22cff9-13b71bd3"、17:52，07:14 又是另一個）。快取鍵含 ETag，07:11 那次沒對上，又向 rudymap.tw GET 了一次整檔，違反「每版只 GET 一次」。改成只比大小（V1 修正，07:14）；同大小的新版要等大小變了才會抓。
 - [Dead End 31｜Pages 部署失敗後用 rerun-failed-jobs 重跑] 2026-12-17 rudymap：重跑同一次執行的部署工作會再上傳一個 github-pages artifact，deploy-pages 回「Multiple artifacts named "github-pages" were unexpectedly found for this workflow run」。要開新的一次執行（workflow_dispatch）。
 - [Dead End 32｜頁面層直接呼叫 hav()] 2026-12-17 V136 開發中：hav() 在 CORE 模組裡，頁面層沒有這個名字（ReferenceError，修改路線整段失敗、只顯示「找路沒有成功」）；頁面層要用 C.hav()。
 - [Dead End 33｜Playwright 用 is_mobile=True 測導航圖] 2026-12-17：模擬手機時版面寬變 516 px、導航圖下緣跑出畫面，按鈕點不到（main 一樣，是模擬的現象，不是頁面錯）；導航圖測試用 412 px 視窗、is_mobile=False，觸控另用 CDP Input.dispatchTouchEvent。
@@ -146,4 +146,7 @@
 - [Dead End 51｜swiftshader 下 jumpTo 後 500 ms 就量標籤與點位重疊、或在環繞第 7 s 單點讀俯角] 2026-12-22 V144：navBlk 的隱藏記號要等非同步 GPU 讀（swiftshader 一幀約 1 s，要 2–4 s）才跟上新畫面，先量會看到舊記號（t1.py 改成等 !blkP && !blkT 再 1.5 s）；85° 環繞時 MapLibre 在接近稜線的那一幀把俯角降到 80–84°（main 也會），下一幀環繞再設回 85°，p85.py 改為 2.5 s 後再讀一次。
 - [Dead End 52｜跟隨相機每次定位、每幀都 jumpTo，或兩指放開時攔 MapLibre 的兩指點一下] 2026-12-22 V145：jumpTo 會重設 MapLibre 進行中的手勢，跟隨中點兩下的第二下、一指拖動都被吃掉；要 navFly 到位就停、一指按著與放開 0.5 s 內不動相機。另外曾以為兩指俯角放開會被當成兩指點一下而縮小，main 上用 qtilt.py 重現不出來，攔它反而讓快速俯角不動（3 次 1 過），已拿掉。
 - [決定｜跟隨中的縮放與俯角] 2026-12-22 V145（Sean 16:38）：跟隨中縮放（捏合、滾輪、點兩下、雙擊）與兩指俯角只改跟隨相機保留的 NAV.zoom／NAV.pitch，繞你的位置縮放，上為航向與北方朝上都保留；一指平移與兩指旋轉才結束跟隨。〔Unverified：實機〕
+- [決定｜可回溯山域時間系統] 2026-12-24（Shainy 11:30 逐字「這是我接下來想要發展的方向」，附兩份檔）：步程試算往「每個時間都追溯得到來源」發展，計畫、實際、修訂三條時間線並存；資料契約見 00 第五節（v0，[Unverified]）。第一步 Shainy 答「不確定」，Claude 照建議先做資料契約、再做偏航雙門檻；12/26 新寮—舊寮淨山活動前 Shainy 選「照常上線」。D3 照舊：實測只當參考，會改預估的日內狀態層、熱身校準要 Shainy 明說。
+- [決定｜時間系統資料的存放（暫定，Claude 提議）] 2026-12-24：事件、修訂、驗證結果預設只存這台裝置，不進短連結、JSON、GPX；短連結會把加密副本存到線上，要帶出去由 Shainy 決定。
+- [Dead End 53｜用別份快照的編號判斷現行限制] 2026-12-24：附件一（另一個 LLM）的「D3 網頁不動」「T5 V124–V127 實測」來自舊快照，hub 沒有這些限制；現行決策只以本檔為準。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
