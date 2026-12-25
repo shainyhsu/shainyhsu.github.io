@@ -151,4 +151,8 @@
 - [Dead End 53｜用別份快照的編號判斷現行限制] 2026-12-24：附件一（另一個 LLM）的「D3 網頁不動」「T5 V124–V127 實測」來自舊快照，hub 沒有這些限制；現行決策只以本檔為準。
 - [決定｜偏航雙門檻] 2026-12-24 V146（可回溯山域時間系統第 3 步，Shainy 選 12/26 前照常上線）[Unverified]：在路線上要精度 ≤ NAV_ACC 的定位連續 NAV_MISS（2）次超過 NAV_OFF（80 m）才偏離，中間那次沿用 10 分鐘內的 NAV.prev；偏離時一次 ≤ NAV_BACK（50 m）才回到路線；粗定位不改狀態；同一條線上點位改名、移動、加停留不重設位置與偏航狀態。數字照附件一的建議，真機實測後可調。
 - [Dead End 54｜測試裡把 window.__nav.at 設成 null] 2026-12-24 V146 測試：navInfo() 有定位時直接讀 a.on，at 被外部清成 null 會丟「Cannot read properties of null (reading 'on')」，是測試造成；要模擬新路線只重設 NAV.prev、NAV.off、NAV.miss。
+- [決定｜二度分帶] 2026-12-25（Shainy 09:18 逐字「二度分帶可淘汰了沒必要做」）：不做 TWD97 二度分帶座標。
+- [決定｜柏油路面] 2026-12-25 V148（Shainy 09:18「我少了柏油路面」，選「柏油路面（建議）」）：第五種地形 paved，時間一律照林道的全部係數算、熱量 η 1.0（步程試算 TRAIL_ETA 與路線剖面比較 TERR_ETA 同步）；有柏油實走紀錄（且背負分得開）再分開，改係數照 D3 要 Shainy 說。
+- [決定｜依魯地圖標地形] 2026-12-25 V149（Shainy 選「魯地圖預標地形」）[Unverified 門檻]：按鈕觸發、可復原，不在載入時自動套用；保留既有分界；樹根岩塊、泥濘草徑、搭車段不動；每段記地形來源（rudy:<class>／hand）。路面分類用魯地圖向量檔，不換 OpenTopoMap（Shainy 要考慮，查證：OpenTopoMap 是 OSM＋SRTM 的點陣圖磚，沒有可讀屬性，資料同為 OSM）。
+- [Dead End 55｜用 Python http.server 或不放行 CDN 的瀏覽器測 pmtiles 讀取] 2026-12-25 V149 測試：SimpleHTTPRequestHandler 不回 206，PMTiles 讀不到（連線被重設）；攔掉外部請求時 jsdelivr 的 pmtiles.js 也載不到。兩者都讓頁面顯示「魯地圖讀取失敗」，不是程式錯。測試伺服器要支援單一位元組範圍，pmtiles.js 用本機同一檔回應（SRI 相同）。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
