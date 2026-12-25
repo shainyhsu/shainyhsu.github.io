@@ -1,11 +1,12 @@
 # 01_CURRENT_STATE.md（SSSM 語義狀態空間快照）
 
-- 最後更新：2026-12-25 09:33（台灣時間）
+- 最後更新：2026-12-25 11:40（台灣時間）
 - 標記：〔Node 實測〕＝抽出步程試算 CORE（index.html L936–2145）以 Node 22 執行確認；〔程式碼核對〕＝讀 main 分支原始碼確認。兩者都不是瀏覽器實機測試。
 
 ## 1. 逐字任務目標（Verbatim Objective & Done Criteria）
 
-- 當前唯一原子任務（2026-12-25 09:26 起）：等 Shainy 在 12/26 新寮—舊寮淨山活動實測 V146，並看 V147–V150；回報的問題在該版修。可回溯山域時間系統下一步是第 4 步修訂紀錄（會動導航，12/26 後再做，開工前用選項確認）。
+- 當前唯一原子任務（2026-12-25 11:40 起）：試匯入林業保育署「林道分布圖」（data.gov.tw/dataset/38213，每條林道的 A_C鋪面、P_C鋪面、碎石或土石鋪面）的鋪面，先比對四季林道。Shainy 2026-12-25 11:26 逐字：「尋找路面段落標記多的底圖來源，嘗試切換或匯入路段標記」，選項選「放行 data.moa.gov.tw（建議）」。卡在連線：工作區連不到 data.moa.gov.tw（11:35 仍被拒），電腦未連上；11/18 經驗是放行後開新對話才生效。驗收：讀到檔案、寫出四季林道 AC／PC／碎石長度與魯地圖鋪面的比對、提出匯入方式，結果先寫專案文件，網頁改不改用選項問。
+- 並行：等 Shainy 12/26 新寮—舊寮實測 V146、看 V147–V150；可回溯山域時間系統第 4 步修訂紀錄在 12/26 後（開工前用選項確認）。
 - V150（2026-12-25 09:26 合併上線：步程試算 PR #84 → main 7209eec；線上與 main 逐位元組相同）。Shainy 2026-12-25 09:18 從選項選「顯示持久保存結果」。改了：offPst() 每次造訪問一次 navigator.storage.persisted()，已存的離線地圖說明後面寫「瀏覽器已核准持久保存，不會自動清掉這份地圖」「沒有核准：空間不足或太久沒開時可能被自動清掉，出發前打開導航圖確認」或「這個瀏覽器不回報」；offSave() 的 persist() 回答存進 OFF.pst。順手修既有問題：rudymap/manifest.json 三區名稱沒有英文。〔Chromium 實測〕假的已存紀錄＋三種回答＋英文 4/4。
 - V149（2026-12-25 09:19 合併上線：步程試算 PR #83 → main 8496b05）。Shainy 2026-12-25 09:18 問「套用魯地圖的路徑算時間？」並選「魯地圖預標地形」。改了：路段區「依魯地圖標地形」鈕（rudyTerr()、rtTerr()、rtTile()、rtSecs()、srcTxt()），每段地形來源 src（rudy:<class>／hand）帶進鏡像、反轉、改航線、GPX ctp:plan；mvtSegs() 加 tg 參數（不帶時輸出不變）；loadPM() 可不帶 MapLibre；undoMsg() 可寫在路段訊息列。〔Chromium 實測〕22/22：12/26 計畫（Shainy 的 900 m、4500 m 分界保留；footway、unclassified → 柏油路面；path → 一般步道）、範例（0–2.0 km 鋪面 track → 柏油路面；3.4 km 的 260 m path → 一般步道；抵達與全晴不變，全雨多 1 分，因一般步道雨天 0.90、林道 0.95）、8A 第 1 天（樹根、泥濘不動）、12/09 鏡像、讀不到地圖、GPX 來回、復原、英文；手機版兩鈕上下排。
 - V148（2026-12-25 09:00 合併上線：步程試算 PR #82 → main f2e8c9b；路線剖面比較 V29 PR #15 → main 3423017，09:00）。Shainy 2026-12-25 09:18「我少了柏油路面」，選「柏油路面（建議）」（係數沿用林道、熱量 η 1.0）。改了：第五種地形 paved「柏油路面」：stepHours() 一律照林道全部係數（晴、雨、重裝、輕裝）算；TRAIL_ETA／TERR_ETA 1.0；顏色淺色 #6b6f78、深色 #c3c8cf；路段、速度表、圖例（頁面與 A4）、紀錄地形選單、參數標籤、說明、英文；tripKey() 略過 paved，多日行程其他天不因此標＊。〔Chromium 實測〕23/23（12/26 計畫第 1 段林道改柏油路面，摘要不變）；路線剖面比較 6/6；tests/trail-json 17（柏油路面與林道時間相同、η 1.0）。
@@ -79,6 +80,7 @@
 - 〔程式實測 2026-12-25〕4 份計畫路線每 20 m 取樣，10 m 內有魯地圖路線的比例：戒茂斯→營地 100%、營地→嘉明湖 100%、範例四季林道 99%、12/26 新寮→舊寮 100%。class 與 Shainy 手動地形相符：嘉明湖、戒茂斯全程 path；四季林道 95.8% track、3.4–3.6 km 約 260 m path；新寮 Shainy 標林道的兩段是 footway（0–0.9 km）與 unclassified（4.5–4.78 km）。戒茂斯 Shainy 手動標的樹根岩塊、泥濘草徑 513.7 m，魯地圖上是沒有路面標籤的 path。
 - 〔程式實測 2026-12-25〕林道輕裝係數（上坡 ×0.92、下坡 ×0.75）出自 10/20–21 四季林道輕裝段（範例路線 0–2.41 km，對應為推導）；魯地圖把其中 0–2.02 km 標 surface=smooth_paved（83.9%）；重裝係數 1.00 量在 2.41 km 以後，那段沒有鋪面標籤。現有紀錄裡路面與背負的影響分不開，柏油路面沒有自己的係數（V148 暫用林道的）。
 - 〔來源查證 2026-12-25〕魯地圖的 surface 值依 taiwan-topo 的 tag-mapping.xml（commit 5e7b746）：smooth_paved＝paved、concrete、paving_stones 等；rough_paved＝cobblestone、stone；raw＝ground、dirt、grass、mud 等；asphalt、gravel、compacted、unpaved 各自保留。OpenTopoMap 是用 OSM 與 SRTM 產生的點陣圖磚（PNG），沒有可讀的路面屬性，資料來源和魯地圖同為 OSM，換用它不會多出路面分類。
+- 〔來源查證 2026-12-25 11:30〕路面資料來源（細節與原文在專案文件「路面資料來源調查-20261225.md」）：換底圖沒有幫助（OpenTopoMap 為 OSM＋SRTM 點陣；Overture 道路來源標 OpenStreetMap，缺路面時照道路等級假設；魯地圖也出自 OSM）。可匯入：林業保育署林道分布圖（每條林道 AC、PC、碎石鋪面欄位，政府資料開放授權第 1 版，單位與位置未寫）、自然步道基本資料 TR_PAVE 與觀光署步道 Pavements（都只到整條步道）。HeiGIT Mapillary 路面資料沒找到台灣檔（HDX 讀不到，未核實），衛星版只含幹道；千里步道協會鋪面調查是逐段但只有三條國家綠道、授權未寫。
 - 〔來源查證 2026-12-24〕方向研究的四篇查到原文：Wood 等 PLOS ONE 2023-12-18（英格蘭與威爾斯 7,636 筆、近 88,000 km；作者說是平均個人模型）；Campbell、Cutler、Dennison Sci Rep 2024 STRIDE（三個現地實驗，解釋平均步速變異 >80%、誤差 <16%；摘要沒提疲勞）；Dalland 等 IEEE 2025 Hybrid Human Model for Time of Hike Prediction；Dalland 等 arXiv 2612.13013（2026-12-02 送出，1,616 筆；長程動態配速誤差較小，短程差不多）。後兩篇同一組作者。附件二寫成 2026 年 10 月有誤，且把 V142 的內容寫成 V145。gpx-terrain、CubeTrek、SunTrail、OpenFreeMap、BRouter 的說法因抓取服務限流未查。
 
 - V139（PR #58，2026-12-18 19:25 合併上線，main 8fe35f0；PR #59 main 44c9009；線上 index.html、sw.js 與 main 逐位元組相同，rudymap/style-labels.json 與 glyphs/Noto Sans TC Medium/0-255.pbf 線上 200；CI 通過）：〔Playwright Chromium 實測，本機伺服器〕V139 t1–t5、tperf 大致通過；舊測試 V137 t2（改用真實點擊名稱）28/28、t3 6/6、t4 4/4、t5 E 段 18 條＋X 段單獨 3/3；V136 t3 6/6、t4 4/4、t2 的「離步道直線」預期已被 V137 依地形取代；V138 t1、t2 412 6/6、t2 1440 6/6、t3 3/3。舊測試用 lb.click() 開點位面板會失敗：V139 名稱改由 pointerdown（navPinDown）處理，真實點擊照常開啟，屬測試寫法而非退化。
@@ -256,3 +258,5 @@
 - 已修改檔案（2026-12-25 09:19 合併上線，步程試算 PR #83 → main 8496b05）：index.html（V149：RT_TOL／RT_MIN／RT_SNAP、rtTerr()、rtTile()、rudyTerr()、rtSecs()、srcTxt()、#btnRudyTerr 與 .secbtns／.secsrc、mvtSegs() tg、loadPM()、undoMsg() 第 2 參數、段落來源 src 在 mirrorOn()、反轉、改航線兩處、planState()、applyPlan()、說明、EN）、README.md、CHANGELOG.md。
 - 已修改檔案（2026-12-25 09:26 合併上線，步程試算 PR #84 → main 7209eec）：index.html（V150：offPst()、offShow()、offSave() 的 persist()、EN 含三區名稱）、README.md、CHANGELOG.md；hub 本 PR：00 行號以 remap.py 對照 edd9dfd（V147）重算、check00.py 216 筆 0 錯；01、02。
 - 下一步唯一動作：等 Shainy 12/26 實測 V146 與看 V147–V150 的回報；之後用選項確認第 4 步修訂紀錄。
+- 已修改檔案（2026-12-25 11:40，hub 本 PR）：01、02 記路面資料來源調查與連線缺口；專案文件「路面資料來源調查-20261225.md」。網頁未改。
+- 下一步唯一動作：Shainy 放行 data.moa.gov.tw 後（新對話），下載林道分布圖 JSON 清單與檔案，找四季林道那筆比對魯地圖 0–2.02 km 鋪面。

@@ -155,4 +155,5 @@
 - [決定｜柏油路面] 2026-12-25 V148（Shainy 09:18「我少了柏油路面」，選「柏油路面（建議）」）：第五種地形 paved，時間一律照林道的全部係數算、熱量 η 1.0（步程試算 TRAIL_ETA 與路線剖面比較 TERR_ETA 同步）；有柏油實走紀錄（且背負分得開）再分開，改係數照 D3 要 Shainy 說。
 - [決定｜依魯地圖標地形] 2026-12-25 V149（Shainy 選「魯地圖預標地形」）[Unverified 門檻]：按鈕觸發、可復原，不在載入時自動套用；保留既有分界；樹根岩塊、泥濘草徑、搭車段不動；每段記地形來源（rudy:<class>／hand）。路面分類用魯地圖向量檔，不換 OpenTopoMap（Shainy 要考慮，查證：OpenTopoMap 是 OSM＋SRTM 的點陣圖磚，沒有可讀屬性，資料同為 OSM）。
 - [Dead End 55｜用 Python http.server 或不放行 CDN 的瀏覽器測 pmtiles 讀取] 2026-12-25 V149 測試：SimpleHTTPRequestHandler 不回 206，PMTiles 讀不到（連線被重設）；攔掉外部請求時 jsdelivr 的 pmtiles.js 也載不到。兩者都讓頁面顯示「魯地圖讀取失敗」，不是程式錯。測試伺服器要支援單一位元組範圍，pmtiles.js 用本機同一檔回應（SRI 相同）。
+- [Dead End 56｜換底圖找更多路面標籤] 2026-12-25：OpenTopoMap（OSM＋SRTM 點陣圖磚，讀不出屬性）、Overture（道路來源 OpenStreetMap，缺路面照道路等級假設）、魯地圖都是同一份 OSM 路面標籤，換了不會變多。要更多就得匯入其他資料（先試林業保育署林道分布圖）或回饋到 OSM。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
