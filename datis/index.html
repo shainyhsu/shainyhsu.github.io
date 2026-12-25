@@ -601,14 +601,16 @@ function openHistory(icao) {
   loadHistory();
 }
 
-// airframes.io since `since` (ISO): page back (100 per page, keyset by id) to `since` or the page cap; cutoff = oldest reached if capped
-async function afHistory(icao, since) {
+// airframes.io since `since` (ISO): page back (100 per page, keyset by id) to `since` or the page cap; cutoff = oldest reached if capped.
+// airframes.io compares `since` with createdAt (its own receive time, inclusive), so a stored message can come back:
+// with `after` (the newest stored reception), only messages received after it count (Sean 2026-12-26 「修」)
+async function afHistory(icao, since, after = '') {
   const list = [];
   let before = null;
   let cutoff = null;
   for (let page = 0; page < HISTORY_PAGES; page += 1) {
     const msgs = await af({ text: icao, since, limit: '100', ...(before ? { before_id: String(before) } : {}) });
-    list.push(...atisOf(msgs, icao));
+    list.push(...atisOf(msgs.filter((m) => m.timestamp > after), icao));
     if (msgs.length < 100) { cutoff = null; break; }
     before = msgs[msgs.length - 1].id;
     cutoff = msgs[msgs.length - 1].timestamp;
@@ -683,7 +685,7 @@ async function loadHistory() {
     const since = Math.max(r.start, now - WEEK_MS, st?.newest ? Date.parse(st.newest) + 1 : 0);
     let recs = st ? st.recs : [];
     if (since < r.end) {
-      const live = await afHistory(icao, new Date(since).toISOString());
+      const live = await afHistory(icao, new Date(since).toISOString(), st?.newest || '');
       recs = mergeLive(recs, live.groups.filter((g) => Date.parse(g.rx) < r.end));
       if (live.cutoff) notes.push(st ? `nothing between ${zDate(new Date(since).toISOString())} and ${zDate(live.cutoff)} (airframes.io page cap)` : `only back to ${zDate(live.cutoff)}`);
     }
