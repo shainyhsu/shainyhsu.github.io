@@ -102,10 +102,8 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .hrow > summary .l2 { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; font: .85rem var(--mono); color: var(--text-2); }
 .when { font: .9rem var(--mono); white-space: nowrap; }
 footer { padding: 0 16px 24px; text-align: center; color: var(--text-2); font-size: .8rem; }
-.wxfoot { max-width: 1168px; margin: 0 auto 18px; text-align: left; color: var(--text); font-size: .9rem; }
-.wxfoot h2 { margin: 0 0 4px; font-size: 1rem; }
-.wxfoot .wx { border-top: 1px solid var(--line); padding: 2px 0 6px; }
-.wxfoot .wx > summary { font-family: var(--mono); }
+.hwx { margin-top: 12px; padding: 4px 14px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.hwx:empty { display: none; }
 dialog { width: min(92vw, 440px); padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog h2 { margin: 0 0 6px; font-size: 1.1rem; }
@@ -158,10 +156,11 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
     <div id="usage" class="usage"></div>
     <ol id="hList" class="hlist"></ol>
     <button type="button" id="hMore" class="btn" hidden>Show more</button>
+    <div id="hWx" class="hwx" aria-label="METAR and TAF"></div>
   </section>
 </main>
 
-<footer><section id="wxFoot" class="wxfoot" aria-label="METAR and TAF"></section>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. METAR and TAF from <a href="https://www.ogimet.com" target="_blank" rel="noopener noreferrer">OGIMET</a>. Not for operational use.</footer>
+<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. METAR and TAF from <a href="https://www.ogimet.com" target="_blank" rel="noopener noreferrer">OGIMET</a>. Not for operational use.</footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form method="dialog" id="cfgForm">
@@ -256,9 +255,9 @@ async function loadGuru() {
   }
 }
 
-// ---- METAR/TAF footer (Sean 2026-12-26 11:36 「在查詢的時候各抓兩個最新的taf和metar，顯示在頁尾」) ----
+// ---- METAR/TAF (Sean 2026-12-26 11:36 「在查詢的時候各抓兩個最新的taf和metar」) ----
 // Browsers cannot read OGIMET or aviationweather.gov (no CORS header), so the collector copies the two newest METAR/SPECI
-// and TAF of each README airport from OGIMET every run (wx.json); the footer shows them for the airports in view
+// and TAF of each README airport from OGIMET every run (wx.json)
 async function loadWx() {
   if (!token) { wx = null; return; }
   try {
@@ -269,25 +268,22 @@ async function loadWx() {
   }
 }
 
-function renderWx() {
-  const box = $('#wxFoot');
-  const list = $('#history').hidden ? boardList() : [$('#hIcao').value.trim().toUpperCase()].filter((i) => ICAO_RE.test(i));
-  const head = h('h2', { text: 'METAR / TAF' });
-  if (!list.length) box.replaceChildren();
-  else if (!token) box.replaceChildren(head, h('p', { class: 'muted', text: 'Paste the token in Settings to show the two latest METAR and TAF here.' }));
-  else if (!wx) box.replaceChildren(head, h('p', { class: 'muted', text: 'Reading METAR/TAF…' }));
-  else if (wx.error) box.replaceChildren(head, h('p', { class: 'warn', text: `METAR/TAF: ${wx.error}` }));
-  else {
-    const at = (x) => (x ? `${x.t.slice(8, 10)}${x.t.slice(11, 13)}${x.t.slice(14, 16)}Z` : 'none'); // ddhhmmZ
-    box.replaceChildren(head, h('p', { class: 'muted', text: `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }),
-      ...list.map((icao) => {
-        const a = wx.airports?.[icao];
-        if (!a) return h('p', { class: 'muted', text: `${icao}: no METAR/TAF in the last copy (the collector reads the README airports).` });
-        return h('details', { class: 'wx', open: list.length === 1 || expandAll },
-          h('summary', { text: `${icao} · METAR ${at(a.metar[0])} · TAF ${at(a.taf[0])}` }),
-          ...[...a.metar, ...a.taf].map((x) => h('pre', { text: x.text })));
-      }));
-  }
+// Sean 12:35 「各機場的METAR / TAF 要跟在各機場datis後面」: the block goes in each card after its D-ATIS, and after the
+// list in History; nothing without the token or while wx.json is unread (the live status line says why)
+function wxBlock(icao, open) {
+  if (!token || !wx || wx.error) return [];
+  const a = wx.airports?.[icao];
+  if (!a) return [h('p', { class: 'muted', text: 'No METAR/TAF in the collector\'s OGIMET copy (it reads the README airports).' })];
+  const at = (x) => (x ? `${x.t.slice(8, 10)}${x.t.slice(11, 13)}${x.t.slice(14, 16)}Z` : 'none'); // ddhhmmZ
+  return [h('details', { class: 'wx', open: open || expandAll },
+    h('summary', { text: `METAR ${at(a.metar[0])} · TAF ${at(a.taf[0])}` }),
+    ...[...a.metar, ...a.taf].map((x) => h('pre', { text: x.text })),
+    h('p', { class: 'by muted', text: `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }))];
+}
+
+function renderHistWx() {
+  const icao = $('#hIcao').value.trim().toUpperCase();
+  $('#hWx').replaceChildren(...(ICAO_RE.test(icao) ? wxBlock(icao, true) : []));
 }
 
 // ---- D-ATIS text parsing (formats seen 2026-12-22: JP, TW, HK, KR, SG, UK, US) ----
@@ -532,6 +528,7 @@ function card(icao, e, open) {
   const fallback = e && (e.status === 'none' || e.status === 'error');
   if (fallback) body.push(...guruBlock(icao, open));
   for (const a of e?.latest || []) body.push(atisBlock(a, open));
+  body.push(...wxBlock(icao, open));
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
       h('span', { class: 'icao', text: icao }),
@@ -563,7 +560,6 @@ function renderBoard() {
   } else {
     box.hidden = true;
   }
-  renderWx();
 }
 
 // replace one card in place so other cards keep their open/closed state
@@ -600,13 +596,14 @@ async function loadBoard() {
   for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
   renderBoard();
   const t0 = Date.now();
-  const wxRead = loadWx().then(renderWx);
+  const wxRead = loadWx().then(() => { renderBoard(); renderHistWx(); });
   await pool([...fav], 3, queryLatest);
   await wxRead;
   const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status));
   if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
-  setStatus('#liveStatus', `Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}`);
+  const wxNote = !token ? ' · METAR/TAF need the token (Settings)' : wx?.error ? ` · METAR/TAF: ${wx.error}` : '';
+  setStatus('#liveStatus', `Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}${wxNote}`);
   $('#btnRefresh').disabled = false;
 }
 
@@ -743,11 +740,11 @@ async function loadHistory() {
     hShown = 200;
     hMeta = { icao, r, notes };
     renderHistory();
-    renderWx();
   } catch (e) {
     setStatus('#histStatus', explain(e), true);
   } finally {
     $('#hGo').disabled = false;
+    renderHistWx();
   }
 }
 
@@ -886,8 +883,7 @@ function show(view) {
   $('#live').hidden = view !== 'live';
   $('#history').hidden = view !== 'history';
   if (view === 'history' && !$('#hIcao').value) $('#hIcao').value = fav[0] || '';
-  if (view === 'history') renderPresets();
-  renderWx();
+  if (view === 'history') { renderPresets(); renderHistWx(); }
 }
 
 const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;\uff0c\u3001]+/).filter((x) => ICAO_RE.test(x)))]; // also full-width comma and ideographic comma
