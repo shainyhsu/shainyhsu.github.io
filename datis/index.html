@@ -167,7 +167,7 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
   </section>
 </main>
 
-<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. METAR and TAF from <a href="https://www.ogimet.com" target="_blank" rel="noopener noreferrer">OGIMET</a>. Not for operational use.</footer>
+<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. METAR and TAF from <a href="https://api.met.no" target="_blank" rel="noopener noreferrer">MET Norway</a>, or <a href="https://www.ogimet.com" target="_blank" rel="noopener noreferrer">OGIMET</a> via the collector. Not for operational use.</footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form method="dialog" id="cfgForm">
@@ -233,6 +233,7 @@ function loadToken() { try { return localStorage.getItem('datis.token') || ''; }
 function saveToken(t) { try { if (t) localStorage.setItem('datis.token', t); else localStorage.removeItem('datis.token'); } catch { /* memory only */ } }
 let token = loadToken();
 let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
+let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
 let lastLoad = 0;
@@ -287,22 +288,60 @@ async function loadWx() {
   }
 }
 
+// MET Norway tafmetar (Sean 2026-12-28 22:53 「要」: METAR/TAF without the token): api.met.no sends CORS headers and needs
+// no key, so the page reads it directly, every airport in one call; OGIMET's collector copy (token) is the fallback
+const MET_NO = 'https://api.met.no/weatherapi/tafmetar/1.0';
+const tafLines = (t) => t.replace(/\s+(?=(?:BECMG|TEMPO|FM\d{6}|PROB\d{2})\b)/g, '\n');
+async function loadMetNo(icaos) {
+  const list = [...new Set(icaos)].filter((i) => ICAO_RE.test(i) && !metno?.asked?.has(i));
+  if (!list.length) return;
+  const m = metno && !metno.error ? metno : { asked: new Set(metno?.asked || []), airports: {} };
+  list.forEach((i) => m.asked.add(i));
+  try {
+    const [mt, tf] = await Promise.all(['metar', 'taf'].map(async (k) => {
+      const res = await fetch(`${MET_NO}/${k}.txt?icao=${list.join(',')}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`answered ${res.status}`);
+      return res.text();
+    }));
+    const add = (txt, kind) => txt.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => {
+      const i = (l.match(/\b([A-Z][A-Z0-9]{3})\b/) || [])[1];
+      if (!i || !list.includes(i)) return;
+      const text = /^(METAR|SPECI|TAF)\b/.test(l) ? l : `${kind === 'metar' ? 'METAR' : 'TAF'} ${l}`;
+      (m.airports[i] ??= { metar: [], taf: [] })[kind].push({ text: kind === 'taf' ? tafLines(text) : text });
+    });
+    add(mt, 'metar'); add(tf, 'taf');
+    for (const i of list) { const a = m.airports[i]; if (a) { a.metar = a.metar.slice(-2).reverse(); a.taf = a.taf.slice(-2).reverse(); } }
+    m.checked = new Date().toISOString();
+    delete m.error;
+  } catch (e) {
+    m.error = `MET Norway: ${e.message || e}`;
+  }
+  metno = m;
+}
+
 // Sean 12:35 「各機場的METAR / TAF 要跟在各機場datis後面」: the block goes in each card after its D-ATIS, and after the
 // list in History; nothing without the token or while wx.json is unread (the live status line says why)
 function wxBlock(icao, open) {
-  if (!token || !wx || wx.error) return [];
-  const a = wx.airports?.[icao];
-  if (!a) return [h('p', { class: 'muted', text: 'No METAR/TAF in the collector\'s OGIMET copy (it reads the README airports).' })];
-  const at = (x) => (x ? `${x.t.slice(8, 10)}${x.t.slice(11, 13)}${x.t.slice(14, 16)}Z` : 'none'); // ddhhmmZ
+  const mn = metno && !metno.error ? metno.airports[icao] : null;
+  const og = !mn && token && wx && !wx.error ? wx.airports?.[icao] : null;
+  const a = mn || og;
+  if (!a) {
+    if (metno && !metno.error && metno.asked.has(icao) && !(token && wx && !wx.error)) return [h('p', { class: 'muted', text: `No METAR/TAF from MET Norway for ${icao}.` })];
+    if (!token || !wx || wx.error) return [];
+    return [h('p', { class: 'muted', text: 'No METAR/TAF in the collector\'s OGIMET copy (it reads the README airports).' })];
+  }
+  const at = (x) => (x ? ((x.text.match(/\b(\d{6})Z\b/) || [])[1] || '?') + 'Z' : 'none'); // ddhhmmZ from the report itself
   return [h('details', { class: 'wx', open: open || expandAll },
     h('summary', { text: `METAR ${at(a.metar[0])} · TAF ${at(a.taf[0])}` }),
     ...[...a.metar, ...a.taf].map((x) => h('pre', { text: x.text })),
-    h('p', { class: 'by muted', text: `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }))];
+    h('p', { class: 'by muted', text: mn ? `From MET Norway (api.met.no), read at ${zTime(metno.checked)}`
+      : `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }))];
 }
 
 function renderHistWx() {
   const icao = $('#hIcao').value.trim().toUpperCase();
   $('#hWx').replaceChildren(...(ICAO_RE.test(icao) ? wxBlock(icao, true) : []));
+  if (ICAO_RE.test(icao) && !metno?.asked?.has(icao)) loadMetNo([icao]).then(() => { if ($('#hIcao').value.trim().toUpperCase() === icao) renderHistWx(); });
 }
 
 // ---- D-ATIS text parsing (formats seen 2026-12-22: JP, TW, HK, KR, SG, UK, US) ----
@@ -638,13 +677,14 @@ async function loadBoardOnce() {
   for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
   renderBoard();
   const t0 = Date.now();
-  const wxRead = loadWx().then(() => { renderBoard(); renderHistWx(); });
+  metno = null; // a full refresh reads MET Norway again
+  const wxRead = Promise.all([loadWx(), loadMetNo([...fav])]).then(() => { renderBoard(); renderHistWx(); });
   await pool([...fav], 3, queryLatest);
   await wxRead;
   const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status) || staleLive(board.get(i)));
   if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
-  const wxNote = !token ? ' · METAR/TAF need the token (Settings)' : wx?.error ? ` · METAR/TAF: ${wx.error}` : '';
+  const wxNote = metno && !metno.error ? '' : !token ? ` · METAR/TAF: ${metno?.error || 'MET Norway unread'}` : wx?.error ? ` · METAR/TAF: ${wx.error}` : '';
   setStatus('#liveStatus', `Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}${wxNote}`);
   $('#btnRefresh').disabled = false;
 }
