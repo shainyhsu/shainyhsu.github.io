@@ -13,6 +13,9 @@
   --accent: #1f6fd1; --accent-ink: #fff; --accent-soft: #e6effb;
   --bar: #257de0; --track: #eceff3;
   --warn-ink: #8a4b00; --warn-bg: #fff1dc; --old-ink: #5f646a; --old-bg: #e9ebee;
+  --metar: #0e7c5b; --metar-soft: #e2f2ec; --taf: #7b4bb7; --taf-soft: #efe7fa;
+  --kw-precip-bg: #fde3e3; --kw-precip-ink: #b42318; --kw-rwy-bg: #fde8d7; --kw-rwy-ink: #9a4a00;
+  --kw-wind-bg: #fff3c4; --kw-wind-ink: #7a5c00; --kw-vis-bg: #e0e7ff; --kw-vis-ink: #3730a3;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
 }
@@ -22,6 +25,9 @@
     --accent: #3a86e0; --accent-ink: #fff; --accent-soft: #1b2a3e;
     --bar: #338ced; --track: #25292e;
     --warn-ink: #f2b766; --warn-bg: #352810; --old-ink: #a3a7ad; --old-bg: #272a2e;
+    --metar: #3fb68f; --metar-soft: #12352a; --taf: #a884e0; --taf-soft: #2c2140;
+    --kw-precip-bg: #4a1d1d; --kw-precip-ink: #f3a49c; --kw-rwy-bg: #472a12; --kw-rwy-ink: #f2b27a;
+    --kw-wind-bg: #453a10; --kw-wind-ink: #ecd27a; --kw-vis-bg: #262b52; --kw-vis-ink: #aab4f5;
   }
 }
 * { box-sizing: border-box; }
@@ -65,6 +71,23 @@ details > summary::-webkit-details-marker { display: none; }
 .atis.stale .flag { background: var(--warn-bg); color: var(--warn-ink); }
 .atis.old .flag { background: var(--old-bg); color: var(--old-ink); }
 .atis.old .letter { opacity: .55; }
+/* kind by hue, age by saturation/opacity, hazard by keyword chips (Sean 2026-12-28) */
+.atis, .hrow { border-left: 4px solid var(--accent); padding-left: 8px; }
+.atis .letter { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.atis.stale pre { filter: saturate(.45); }
+.atis.old { opacity: .45; }
+.atis.old pre { background: var(--old-bg); }
+.wx pre { border-left: 4px solid transparent; }
+.wx pre.metar { border-left-color: var(--metar); }
+.wx pre.taf { border-left-color: var(--taf); }
+.wx pre.prev { opacity: .62; }
+.wx > summary .k-metar { color: var(--metar); font-weight: 600; }
+.wx > summary .k-taf { color: var(--taf); font-weight: 600; }
+.kw { font-weight: 700; padding: 0 3px; border-radius: 3px; }
+.kw-precip { background: var(--kw-precip-bg); color: var(--kw-precip-ink); }
+.kw-rwy { background: var(--kw-rwy-bg); color: var(--kw-rwy-ink); }
+.kw-wind { background: var(--kw-wind-bg); color: var(--kw-wind-ink); }
+.kw-vis { background: var(--kw-vis-bg); color: var(--kw-vis-ink); }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -321,6 +344,41 @@ async function loadMetNo(icaos) {
 
 // Sean 12:35 「各機場的METAR / TAF 要跟在各機場datis後面」: the block goes in each card after its D-ATIS, and after the
 // list in History; nothing without the token or while wx.json is unread (the live status line says why)
+// keyword chips, token by token so ICAO codes and ordinary words are never painted;
+// text stays textContent nodes, nothing from a report can inject markup
+const KW_RULES = [
+  ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST)$/],
+  ['wind', /^(WS|LLWS|\d{3}\d{2,3}G\d{2,3}KT|VRB\d{2,3}G\d{2,3}KT)$/],
+  ['vis', /^[+-]?(VC|MI|BC|PR|DR|BL|FZ)?(FG|BR|HZ|FU|VA|DU|SA)$/],
+  ['precip', /^[+-]?(VC)?(SH|TS)$|^[+-]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP)+$/],
+];
+function kwClass(core) {
+  const rvr = /^R\d{2}[LCR]?\/P?(\d{3,4})(?:VP?\d{3,4})?(FT)?$/.exec(core);
+  if (rvr) return Number(rvr[1]) < (rvr[2] ? 1800 : 550) ? 'vis' : '';
+  for (const [cls, re] of KW_RULES) if (re.test(core)) return cls;
+  return '';
+}
+function highlight(text, on = true) {
+  if (!on) return [text];
+  const parts = String(text).split(/(\s+)/);
+  const core = (p) => (/^([(\[]?)(.+?)([).,;:]*)$/.exec(p) || [])[2]?.toUpperCase() || '';
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i], c = core(p);
+    // two-token phrases and RCC/RCR groups are judged as a whole
+    const j = i + 2 < parts.length && /^\s+$/.test(parts[i + 1]) ? i + 2 : -1;
+    const next = j >= 0 ? core(parts[j]) : '';
+    let cls = '', span = 1;
+    if ((c === 'RCC' || c === 'RCR') && /^\d\/\d\/\d$/.test(next)) {
+      cls = next.split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = 3;
+    } else if (c === 'STANDING' && next === 'WATER') { cls = 'rwy'; span = 3; }
+    else if (c === 'WIND' && next === 'SHEAR') { cls = 'wind'; span = 3; }
+    else cls = kwClass(c);
+    if (cls) { out.push(h('span', { class: `kw kw-${cls}`, text: parts.slice(i, i + span).join('') })); i += span - 1; }
+    else out.push(p);
+  }
+  return out;
+}
 function wxBlock(icao, open) {
   const mn = metno && !metno.error ? metno.airports[icao] : null;
   const og = !mn && token && wx && !wx.error ? wx.airports?.[icao] : null;
@@ -331,9 +389,11 @@ function wxBlock(icao, open) {
     return [h('p', { class: 'muted', text: 'No METAR/TAF in the collector\'s OGIMET copy (it reads the README airports).' })];
   }
   const at = (x) => (x ? ((x.text.match(/\b(\d{6})Z\b/) || [])[1] || '?') + 'Z' : 'none'); // ddhhmmZ from the report itself
+  const wxPre = (kind) => (x, i) => h('pre', { class: kind + (i ? ' prev' : '') }, ...highlight(x.text));
   return [h('details', { class: 'wx', open: open || expandAll },
-    h('summary', { text: `METAR ${at(a.metar[0])} · TAF ${at(a.taf[0])}` }),
-    ...[...a.metar, ...a.taf].map((x) => h('pre', { text: x.text })),
+    h('summary', {}, h('span', { class: 'k-metar', text: `METAR ${at(a.metar[0])}` }), ' · ',
+      h('span', { class: 'k-taf', text: `TAF ${at(a.taf[0])}` })),
+    ...a.metar.map(wxPre('metar')), ...a.taf.map(wxPre('taf')),
     h('p', { class: 'by muted', text: mn ? `From MET Norway (api.met.no), read at ${zTime(metno.checked)}`
       : `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }))];
 }
@@ -561,7 +621,7 @@ function atisBlock(a, open) {
           fr.label ? h('span', { class: 'flag', text: fr.label }) : null,
           a.complete ? null : h('span', { class: 'flag part', text: 'incomplete' })),
         h('span', { class: 'l2', text: detailText(a) }))),
-    h('pre', { text: a.text }),
+    h('pre', {}, ...highlight(a.text, fr.cls !== 'old')),
     h('p', { class: 'by muted', text: viaText(a) }));
 }
 
@@ -954,7 +1014,7 @@ function renderHistory() {
         h('span', { class: 'type', text: r.type }),
         h('span', { class: 'letter sm', text: r.letter || '?' }),
         h('span', { class: 'l2', text: detailText(r) })),
-      h('pre', { text: r.text }),
+      h('pre', {}, ...highlight(r.text)),
       h('p', { class: 'by muted', text: viaText(r) })))));
   $('#hMore').hidden = rows.length <= hShown;
 }
