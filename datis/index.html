@@ -196,7 +196,7 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
 <script type="module">
 const $ = (s) => document.querySelector(s);
 const API = 'https://api.airframes.io/v1/messages';
-const POTENTIAL_AIRPORTS = ['RCSS', 'KLAX', 'RJOA', 'RJTT', 'PHNL', 'VDSA', 'ZSSS', 'RJCC', 'VHHH', 'RCMQ', 'CYVR', 'YSSY', 'NZQN', 'ZBAD', 'ZSXZ', 'VTSP'];
+const POTENTIAL_AIRPORTS = ['CYVR', 'KLAX', 'NZQN', 'PHNL', 'RCMQ', 'RCSS', 'RJCC', 'RJOA', 'RJTT', 'VDSA', 'VHHH', 'VTSP', 'YSSY', 'ZBAD', 'ZSSS', 'ZSXZ'];
 const DEFAULT_FAV = [...POTENTIAL_AIRPORTS];
 const DAY_MS = 864e5;
 const WEEK_MS = 7 * DAY_MS - 6e5; // anonymous history is 7 days; keep 10 min margin
