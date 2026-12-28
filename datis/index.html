@@ -72,14 +72,14 @@ details > summary::-webkit-details-marker { display: none; }
 .atis.old .flag { background: var(--old-bg); color: var(--old-ink); }
 .atis.old .letter { opacity: .55; }
 /* kind by hue, age by saturation/opacity, hazard by keyword chips (Sean 2026-12-28) */
-.atis, .hrow { border-left: 4px solid var(--accent); padding-left: 8px; }
+.atis, .hrow { border-left: 4px solid var(--accent); border-right: 4px solid var(--accent); padding-left: 8px; padding-right: 8px; }
 .atis .letter { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .atis.stale pre { filter: saturate(.45); }
 .atis.old { opacity: .45; }
 .atis.old pre { background: var(--old-bg); }
-.wx pre { border-left: 4px solid transparent; }
-.wx pre.metar { border-left-color: var(--metar); }
-.wx pre.taf { border-left-color: var(--taf); }
+.wx pre { border-left: 4px solid transparent; border-right: 4px solid transparent; }
+.wx pre.metar { border-left-color: var(--metar); border-right-color: var(--metar); }
+.wx pre.taf { border-left-color: var(--taf); border-right-color: var(--taf); }
 .wx pre.prev { opacity: .62; }
 .wx > summary .k-metar { color: var(--metar); font-weight: 600; }
 .wx > summary .k-taf { color: var(--taf); font-weight: 600; }
