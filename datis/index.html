@@ -16,6 +16,7 @@
   --metar: #0e7c5b; --metar-soft: #e2f2ec; --taf: #7b4bb7; --taf-soft: #efe7fa;
   --kw-precip-bg: #fde3e3; --kw-precip-ink: #b42318; --kw-rwy-bg: #fde8d7; --kw-rwy-ink: #9a4a00;
   --kw-wind-bg: #fff3c4; --kw-wind-ink: #7a5c00; --kw-vis-bg: #e0e7ff; --kw-vis-ink: #3730a3;
+  --kw-ops-bg: #fbe4f0; --kw-ops-ink: #a4136b;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
 }
@@ -28,6 +29,7 @@
     --metar: #3fb68f; --metar-soft: #12352a; --taf: #a884e0; --taf-soft: #2c2140;
     --kw-precip-bg: #4a1d1d; --kw-precip-ink: #f3a49c; --kw-rwy-bg: #472a12; --kw-rwy-ink: #f2b27a;
     --kw-wind-bg: #453a10; --kw-wind-ink: #ecd27a; --kw-vis-bg: #262b52; --kw-vis-ink: #aab4f5;
+    --kw-ops-bg: #47142e; --kw-ops-ink: #f2a8cd;
   }
 }
 * { box-sizing: border-box; }
@@ -88,6 +90,7 @@ details > summary::-webkit-details-marker { display: none; }
 .kw-rwy { background: var(--kw-rwy-bg); color: var(--kw-rwy-ink); }
 .kw-wind { background: var(--kw-wind-bg); color: var(--kw-wind-ink); }
 .kw-vis { background: var(--kw-vis-bg); color: var(--kw-vis-ink); }
+.kw-ops { background: var(--kw-ops-bg); color: var(--kw-ops-ink); }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -347,14 +350,36 @@ async function loadMetNo(icaos) {
 // keyword chips, token by token so ICAO codes and ordinary words are never painted;
 // text stays textContent nodes, nothing from a report can inject markup
 const KW_RULES = [
-  ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST)$/],
-  ['wind', /^(WS|LLWS|\d{3}\d{2,3}G\d{2,3}KT|VRB\d{2,3}G\d{2,3}KT)$/],
-  ['vis', /^[+-]?(VC|MI|BC|PR|DR|BL|FZ)?(FG|BR|HZ|FU|VA|DU|SA)$/],
+  ['ops', /^(CLSD|BIRDS|ICING|TURB|TURBULENCE|WIP|CRANE|LASER|DRONE|EMERGENCY|MAYDAY|FOD|MICROBURST|CB|TCU|FC|\+FC|DE-?ICING|ANTI-?ICING)$/],
+  ['ops', /^(FEW|SCT|BKN|OVC)\d{3}(CB|TCU)$/],
+  ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST|CONTAMINATED|FLOODED|MEDIUM-POOR|GOOD-POOR)$/],
+  ['wind', /^(WS|LLWS|SQ|\d{3}\d{2,3}G\d{2,3}KT|VRB\d{2,3}G\d{2,3}KT)$/],
+  ['vis', /^[+-]?(VC|MI|BC|PR|DR|BL|FZ)?(FG|BR|HZ|FU|VA|DU|SA|DS|SS)$/],
+  ['vis', /^(BKN|OVC|VV)00[0-4]$/],
   ['precip', /^[+-]?(VC)?(SH|TS)$|^[+-]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP)+$/],
+];
+// operational-limitation phrases (Sean 2026-12-29: rain close, out cat ii operation);
+// longest match wins, judged on the joined upper-case token cores
+const KW_PHRASES = [
+  ['ops', /^RAIN CLOSE(D)?$/],
+  ['ops', /^(OUT |NO )?CAT (II|III)(\/(II|III))?( OPERATION| OPERATIONS| APPROACH| APPROACHES)?$/],
+  ['ops', /^CAT (II|III)(\/(II|III))? (NOT AVAILABLE|NOT IN FORCE|IN FORCE|AVAILABLE|OUT|OUT OF OPERATION|OUT OF SERVICE|U\/S|OTS|UNAVAILABLE|DOWNGRADED|UPGRADED)$/],
+  ['ops', /^LVP (NOT IN FORCE|IN FORCE|NOT AVAILABLE|AVAILABLE)$/],
+  ['ops', /^LOW VISIBILITY( PROCEDURES?)?$/],
+  ['ops', /^(ILS|GP|LOC|DME|PAPI|ALS|RCLL|TDZL|CLL|REDL|RENL|VOR|NDB|TACAN|RADAR|RVR|ATIS|D-ATIS) (U\/S|OTS|NOT AVAILABLE|INOPERATIVE|OUT OF SERVICE|UNAVAILABLE|CLSD|CLOSED)$/],
+  ['ops', /^(RWY|RUNWAY|TWY|TAXIWAY|APRON|STAND|GATE)( \d{2}[LCR]?(\/\d{2}[LCR]?)?)? (CLSD|CLOSED)$/],
+  ['ops', /^BIRD (ACTIVITY|STRIKE|HAZARD|SCARING)$/],
+  ['ops', /^(LIGHT|LT|MOD|SEV|SVR) (TURB|TURBULENCE|ICING)$/],
+  ['ops', /^(MEN AND EQUIPMENT|DISABLED AIRCRAFT|FUEL DUMPING|SNOW REMOVAL|SNOW CLEARING|VOLCANIC ASH)$/],
+  ['rwy', /^BRAKING ACTION (POOR|MEDIUM-POOR|MEDIUM POOR|GOOD-POOR)$/],
+  ['rwy', /^BA (POOR|MEDIUM-POOR)$/],
+  ['rwy', /^(STANDING WATER|WATER PATCHES)$/],
+  ['wind', /^WIND SHEAR$/],
 ];
 function kwClass(core) {
   const rvr = /^R\d{2}[LCR]?\/P?(\d{3,4})(?:VP?\d{3,4})?(FT)?$/.exec(core);
   if (rvr) return Number(rvr[1]) < (rvr[2] ? 1800 : 550) ? 'vis' : '';
+  if (/^\d\/\d\/\d$/.test(core)) return core.split('/').some((d) => Number(d) < 5) ? 'rwy' : '';
   for (const [cls, re] of KW_RULES) if (re.test(core)) return cls;
   return '';
 }
@@ -365,15 +390,22 @@ function highlight(text, on = true) {
   const out = [];
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i], c = core(p);
-    // two-token phrases and RCC/RCR groups are judged as a whole
-    const j = i + 2 < parts.length && /^\s+$/.test(parts[i + 1]) ? i + 2 : -1;
-    const next = j >= 0 ? core(parts[j]) : '';
+    if (!c) { out.push(p); continue; }
+    // phrases first, longest (up to 5 tokens) wins; RCC/RCR groups judged as a whole
     let cls = '', span = 1;
-    if ((c === 'RCC' || c === 'RCR') && /^\d\/\d\/\d$/.test(next)) {
-      cls = next.split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = 3;
-    } else if (c === 'STANDING' && next === 'WATER') { cls = 'rwy'; span = 3; }
-    else if (c === 'WIND' && next === 'SHEAR') { cls = 'wind'; span = 3; }
-    else cls = kwClass(c);
+    const cores = [c], idx = [i];
+    for (let k = i + 2; k < parts.length && cores.length < 5; k += 2) {
+      if (!/^\s+$/.test(parts[k - 1])) break;
+      cores.push(core(parts[k])); idx.push(k);
+    }
+    for (let n = cores.length; n >= 2 && !cls; n--) {
+      const joined = cores.slice(0, n).join(' ');
+      if ((cores[0] === 'RCC' || cores[0] === 'RCR') && n === 2 && /^\d\/\d\/\d$/.test(cores[1])) {
+        cls = cores[1].split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = idx[1] - i + 1; break;
+      }
+      for (const [pc, re] of KW_PHRASES) if (re.test(joined)) { cls = pc; span = idx[n - 1] - i + 1; break; }
+    }
+    if (!cls) cls = kwClass(c);
     if (cls) { out.push(h('span', { class: `kw kw-${cls}`, text: parts.slice(i, i + span).join('') })); i += span - 1; }
     else out.push(p);
   }
