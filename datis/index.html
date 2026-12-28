@@ -535,18 +535,27 @@ function guruBlock(icao, open) {
   if (!g) return [h('p', { class: 'muted', text: 'atis.guru fallback: the last collector run did not read this airport.' })];
   if (g.error) return [h('p', { class: 'warn', text: `atis.guru fallback: reading failed at ${zTime(g.checked)} (${g.error})` })];
   if (!g.atis?.length) return [h('p', { class: 'muted', text: `atis.guru has nothing either (checked ${zTime(g.checked)}).` })];
-  const list = g.atis.map((a) => ({ ...a, rx: a.first, via: 'atis.guru' })).sort((x, y) => y.rx.localeCompare(x.rx));
-  return [h('p', { class: 'muted', text: `From atis.guru, read at ${zTime(g.checked)}` }), ...latestByType(list).map((a) => atisBlock(a, open))];
+  const src = g.src === 'aoaws' ? 'AOAWS' : 'atis.guru'; // Sean 2026-12-28: AOAWS fills what atis.guru only has old
+  const list = g.atis.map((a) => ({ ...a, rx: a.first, via: a.src === 'aoaws' ? 'AOAWS' : 'atis.guru' })).sort((x, y) => y.rx.localeCompare(x.rx));
+  return [h('p', { class: 'muted', text: `From ${src}, read at ${zTime(g.checked)}` }), ...latestByType(list).map((a) => atisBlock(a, open))];
 }
+
+// airframes.io has D-ATIS for it, but every latest one is stale or old (freshness)
+const staleLive = (e) => e?.status === 'ok' && (e.latest || []).length > 0 && e.latest.every((a) => freshness(a).cls);
 
 function card(icao, e, open) {
   const body = [];
   if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: 'Loading…' }));
   else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
   else if (e.status === 'none') body.push(h('p', { class: 'muted', text: 'No D-ATIS for this airport on airframes.io in 7 days (it may have none, or nobody requested it).' }));
+  // Sean 2026-12-28 18:36 「舊的時候應該要直接以AOAWS取代其他來源」: when airframes.io only has a stale/old D-ATIS and the
+  // collector's copy is newer, the copy replaces the airframes.io blocks
+  const copy = token ? guru?.airports?.[icao]?.atis : null;
+  const newest = (l) => (l || []).reduce((m, a) => ((a.rx || a.first) > m ? (a.rx || a.first) : m), '');
+  const replace = staleLive(e) && copy?.length > 0 && newest(copy) > newest(e.latest);
   const fallback = e && (e.status === 'none' || e.status === 'error');
-  if (fallback) body.push(...guruBlock(icao, open));
-  for (const a of e?.latest || []) body.push(atisBlock(a, open));
+  if (fallback || replace) body.push(...guruBlock(icao, open));
+  if (!replace) for (const a of e?.latest || []) body.push(atisBlock(a, open));
   body.push(...wxBlock(icao, open));
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
@@ -605,10 +614,17 @@ async function queryLatest(icao) {
   } catch (e) {
     board.set(icao, { ...board.get(icao), status: 'error', error: explain(e) });
   }
+  const st = board.get(icao);
+  if (token && !guru && !boardBusy && (st.status !== 'ok' || staleLive(st))) await loadGuru(); // Reload of one card
   renderCard(icao);
 }
 
+let boardBusy = false; // loadBoard reads guru.json once after all cards
 async function loadBoard() {
+  boardBusy = true;
+  try { await loadBoardOnce(); } finally { boardBusy = false; }
+}
+async function loadBoardOnce() {
   lastLoad = Date.now();
   $('#btnRefresh').disabled = true;
   renderAirportChoices();
@@ -625,7 +641,7 @@ async function loadBoard() {
   const wxRead = loadWx().then(() => { renderBoard(); renderHistWx(); });
   await pool([...fav], 3, queryLatest);
   await wxRead;
-  const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status));
+  const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status) || staleLive(board.get(i)));
   if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
   const wxNote = !token ? ' · METAR/TAF need the token (Settings)' : wx?.error ? ` · METAR/TAF: ${wx.error}` : '';
