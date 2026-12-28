@@ -83,6 +83,11 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .hours select { flex: 1; min-width: 5.2rem; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .presets[hidden] { display: none; } /* display: flex would beat the hidden attribute */
+.airport-choices { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.airport-heading { margin: 0 0 4px; font-size: .85rem; color: var(--text-2); }
+.airport-choice { display: inline-flex; align-items: center; gap: 4px; min-width: 4.5rem; font: 600 .88rem var(--mono); color: var(--text); }
+.airport-choice input { accent-color: var(--accent); }
+.airport-choice input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .presets .btn { padding: 6px 10px; font-size: .85rem; }
 .presets .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .usage { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
@@ -133,6 +138,8 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
       <input id="filter" type="search" placeholder="Filter or query any ICAO, e.g. EGLL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Filter favorites or query an ICAO code">
       <div id="adhoc" class="adhoc" hidden></div>
     </div>
+    <p class="airport-heading">Future potential flight airports</p>
+    <div id="airportChoices" class="airport-choices" aria-label="Future potential flight airports"></div>
     <div id="cards" class="cards"></div>
   </section>
 
@@ -189,7 +196,8 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
 <script type="module">
 const $ = (s) => document.querySelector(s);
 const API = 'https://api.airframes.io/v1/messages';
-const DEFAULT_FAV = ['RCSS', 'RCTP', 'RCMQ', 'RCKH', 'RJTT', 'RJAA', 'RJBB', 'RJFF', 'ROAH', 'VHHH', 'RKSI', 'KVNY'];
+const POTENTIAL_AIRPORTS = ['RCSS', 'KLAX', 'RJOA', 'RJTT', 'PHNL', 'VDSA', 'ZSSS', 'RJCC', 'VHHH', 'RCMQ', 'CYVR', 'YSSY', 'NZQN', 'ZBAD', 'ZSXZ', 'VTSP'];
+const DEFAULT_FAV = [...POTENTIAL_AIRPORTS];
 const DAY_MS = 864e5;
 const WEEK_MS = 7 * DAY_MS - 6e5; // anonymous history is 7 days; keep 10 min margin
 const CAP_MS = 2 * 3600e3;
@@ -203,6 +211,17 @@ function loadFav() {
 }
 function saveFav(v) { try { localStorage.setItem('datis.fav', JSON.stringify(v)); } catch { /* memory only */ } }
 let fav = loadFav();
+function renderAirportChoices() {
+  const box = $('#airportChoices');
+  box.replaceChildren(...POTENTIAL_AIRPORTS.map((icao) => h('label', { class: 'airport-choice' },
+    h('input', { type: 'checkbox', value: icao, checked: fav.includes(icao),
+      onchange: (ev) => {
+        fav = [...box.querySelectorAll('input:checked')].map((x) => x.value);
+        saveFav(fav);
+        board.clear();
+        loadBoard();
+      } }), icao)));
+}
 // read-only GitHub token for what the collector writes to the data branch of the private repo (Sean 2026-12-23):
 // the atis.guru fallback (guru.json) and up to a year of history (<ICAO>/YYYY-MM-DD.jsonl, <ICAO>/YYYY-MM.jsonl)
 const GH = 'https://api.github.com/repos/shainyhsu/datis';
@@ -592,7 +611,14 @@ async function queryLatest(icao) {
 async function loadBoard() {
   lastLoad = Date.now();
   $('#btnRefresh').disabled = true;
-  setStatus('#liveStatus', `Querying ${fav.length} favorite airports…`);
+  renderAirportChoices();
+  if (!fav.length) {
+    $('#cards').replaceChildren();
+    setStatus('#liveStatus', 'Select one or more potential flight airports above.');
+    $('#btnRefresh').disabled = false;
+    return;
+  }
+  setStatus('#liveStatus', `Querying ${fav.length} selected airports…`);
   for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
   renderBoard();
   const t0 = Date.now();
@@ -922,6 +948,7 @@ $('#dlg').addEventListener('close', () => {
 $('#btnReset').addEventListener('click', () => { $('#cfgForm').fav.value = DEFAULT_FAV.join(', '); });
 for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => show(b.dataset.view));
 $('#btnRefresh').addEventListener('click', loadBoard);
+renderAirportChoices();
 $('#btnExpand').addEventListener('click', () => {
   expandAll = !expandAll;
   $('#btnExpand').textContent = expandAll ? 'Collapse all' : 'Expand all';
