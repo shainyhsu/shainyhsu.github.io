@@ -556,7 +556,7 @@ function card(icao, e, open) {
   const fallback = e && (e.status === 'none' || e.status === 'error');
   if (fallback || replace) body.push(...guruBlock(icao, open));
   if (!replace) for (const a of e?.latest || []) body.push(atisBlock(a, open));
-  body.push(...wxBlock(icao, open));
+  body.push(...wxBlock(icao, true)); // Sean 2026-12-28 18:50 「首頁也要直接顯示metar/taf, 不要折疊」
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
       h('span', { class: 'icao', text: icao }),
