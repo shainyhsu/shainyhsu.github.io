@@ -33,6 +33,7 @@
   --kw-precip-bg: #fde3e3; --kw-precip-ink: #b42318; --kw-rwy-bg: #fde8d7; --kw-rwy-ink: #9a4a00;
   --kw-wind-bg: #fff3c4; --kw-wind-ink: #7a5c00; --kw-vis-bg: #e0e7ff; --kw-vis-ink: #3730a3;
   --kw-ops-bg: #fbe4f0; --kw-ops-ink: #a4136b;
+  --kw-clear-bg: #d2f3f5; --kw-clear-ink: #0b6572;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
 }
@@ -46,6 +47,7 @@
     --kw-precip-bg: #4a1d1d; --kw-precip-ink: #f3a49c; --kw-rwy-bg: #472a12; --kw-rwy-ink: #f2b27a;
     --kw-wind-bg: #453a10; --kw-wind-ink: #ecd27a; --kw-vis-bg: #262b52; --kw-vis-ink: #aab4f5;
     --kw-ops-bg: #47142e; --kw-ops-ink: #f2a8cd;
+    --kw-clear-bg: #0c343d; --kw-clear-ink: #82e6f2;
   }
 }
 * { box-sizing: border-box; }
@@ -107,6 +109,7 @@ details > summary::-webkit-details-marker { display: none; }
 .kw-wind { background: var(--kw-wind-bg); color: var(--kw-wind-ink); }
 .kw-vis { background: var(--kw-vis-bg); color: var(--kw-vis-ink); }
 .kw-ops { background: var(--kw-ops-bg); color: var(--kw-ops-ink); }
+.kw-clear { background: var(--kw-clear-bg); color: var(--kw-clear-ink); }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -387,7 +390,14 @@ const KW_PHRASES = [
   ['ops', /^LVP (NOT IN FORCE|IN FORCE|NOT AVAILABLE|AVAILABLE)$/],
   ['ops', /^LOW VISIBILITY( PROCEDURES?)?$/],
   ['ops', /^(ILS|GP|LOC|DME|PAPI|ALS|RCLL|TDZL|CLL|REDL|RENL|VOR|NDB|TACAN|RADAR|RVR|ATIS|D-ATIS) (U\/S|OTS|NOT AVAILABLE|INOPERATIVE|OUT OF SERVICE|UNAVAILABLE|CLSD|CLOSED)$/],
-  ['ops', /^(RWY|RUNWAY|TWY|TAXIWAY|APRON|STAND|GATE)( \d{2}[LCR]?(\/\d{2}[LCR]?)?)? (CLSD|CLOSED)$/],
+  ['ops', /^((ARRIVALS?|DEPARTURES?) )?(RWY|RUNWAY|TWY|TAXIWAY|APRON|STAND|GATE)( \d{2}[LCR]?(\/\d{2}[LCR]?)?| [A-Z]\d?| \d{1,3})?( IS)? (CLSD|CLOSED|NON OPERATIONAL|NOT OPERATIONAL|UNSERVICEABLE)( FOR (MAINT|MAINTENANCE|WIP|WORKS?|OPERATIONAL REASONS))?$/],
+  // clearance / runway-in-use phrases (Sean 2026-12-30): teal, not a warning;
+  // listed after the closure rule above so CLSD magenta always wins
+  ['clear', /^(ARRIVALS?|DEPARTURES?)( RWY| RUNWAY)? \d{2}[LCR]?$/],
+  ['clear', /^(EXP|EXPECT) (ILS|I-L-S|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS) (APCH|APPROACH)( RWY| RUNWAY)? \d{2}[LCR]?$/],
+  ['clear', /^(RWY|RUNWAY) \d{2}[LCR]? IN USE$/],
+  ['clear', /^(LANDING|TAKEOFF|TAKE-OFF|DEPARTURE|ARRIVAL) (RWY|RUNWAY) \d{2}[LCR]?$/],
+  ['clear', /^(RWY|RUNWAY) \d{2}[LCR]? (FOR )?(LANDING|TAKEOFF|TAKE-OFF|DEPARTURES?|ARRIVALS?)$/],
   ['ops', /^BIRD (ACTIVITY|STRIKE|HAZARD|SCARING)$/],
   ['ops', /^(LIGHT|LT|MOD|SEV|SVR) (TURB|TURBULENCE|ICING)$/],
   ['ops', /^(MEN AND EQUIPMENT|DISABLED AIRCRAFT|FUEL DUMPING|SNOW REMOVAL|SNOW CLEARING|VOLCANIC ASH)$/],
@@ -461,7 +471,7 @@ function highlight(text, on = true) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i], c = core(p);
     if (!c) { out.push(p); continue; }
-    // phrases first, longest (up to 5 tokens) wins; RCC/RCR groups judged as a whole
+    // phrases first, longest (up to 8 tokens) wins; RCC/RCR groups judged as a whole
     let cls = '', span = 1;
     const cores = [c], idx = [i];
     for (let k = i + 2; k < parts.length && cores.length < 8; k += 2) {
@@ -470,7 +480,7 @@ function highlight(text, on = true) {
     }
     const spelled = spelledMatch(cores);
     if (spelled) { cls = spelled.cls; span = idx[spelled.n - 1] - i + 1; if (!cls) { out.push(parts.slice(i, i + span).join('')); i += span - 1; continue; } }
-    for (let n = Math.min(cores.length, 5); n >= 2 && !cls; n--) {
+    for (let n = Math.min(cores.length, 8); n >= 2 && !cls; n--) {
       const joined = cores.slice(0, n).join(' ');
       if ((cores[0] === 'RCC' || cores[0] === 'RCR') && n === 2 && /^\d\/\d\/\d$/.test(cores[1])) {
         cls = cores[1].split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = idx[1] - i + 1; break;
