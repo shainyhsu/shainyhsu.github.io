@@ -212,7 +212,7 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
   </section>
 </main>
 
-<footer>Data provided by <a href="https://airframes.io" target="_blank" rel="noopener noreferrer">Airframes.io</a> and its community of feeders. D-ATIS is an ACARS uplink sent when an aircraft requests it, heard by volunteer ground stations; no request, no new data. METAR and TAF from <a href="https://api.met.no" target="_blank" rel="noopener noreferrer">MET Norway</a>, or <a href="https://www.ogimet.com" target="_blank" rel="noopener noreferrer">OGIMET</a> via the collector. Not for operational use.<br>&copy; 2026 Shainy Hsu. All rights reserved.</footer>
+<footer>Not for operational use. Do not misuse.<br>&copy; 2026 Shainy Hsu. All rights reserved.</footer>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form method="dialog" id="cfgForm">
@@ -509,8 +509,8 @@ function wxBlock(icao, open) {
     h('summary', {}, h('span', { class: 'k-metar', text: `METAR ${at(a.metar[0])}` }), ' · ',
       h('span', { class: 'k-taf', text: `TAF ${at(a.taf[0])}` })),
     ...a.metar.map(wxPre('metar')), ...a.taf.map(wxPre('taf')),
-    h('p', { class: 'by muted', text: mn ? `From MET Norway (api.met.no), read at ${zTime(metno.checked)}`
-      : `From OGIMET, copied by the collector at ${zTime(wx.checked)} (every 30 min)` }))];
+    h('p', { class: 'by muted', text: mn ? `MET Norway, read at ${zTime(metno.checked)}`
+      : `OGIMET, read at ${zTime(wx.checked)}` }))];
 }
 
 function renderHistWx() {
@@ -751,7 +751,7 @@ function guruBlock(icao, open) {
   if (!g.atis?.length) return [h('p', { class: 'muted', text: `atis.guru has nothing either (checked ${zTime(g.checked)}).` })];
   const src = g.src === 'aoaws' ? 'AOAWS' : 'atis.guru'; // Sean 2026-12-28: AOAWS fills what atis.guru only has old
   const list = g.atis.map((a) => ({ ...a, rx: a.first, via: a.src === 'aoaws' ? 'AOAWS' : 'atis.guru' })).sort((x, y) => y.rx.localeCompare(x.rx));
-  return [h('p', { class: 'muted', text: `From ${src}, read at ${zTime(g.checked)}` }), ...latestByType(list).map((a) => atisBlock(a, open))];
+  return [h('p', { class: 'muted', text: `${src}, read at ${zTime(g.checked)}` }), ...latestByType(list).map((a) => atisBlock(a, open))];
 }
 
 // airframes.io has D-ATIS for it, but every latest one is stale or old (freshness)
@@ -778,8 +778,7 @@ function card(icao, e, open) {
     ...body,
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, 'Reload'),
-      h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, 'History'),
-      fallback ? h('a', { class: 'btn quiet', href: `https://atis.guru/atis/${icao}`, target: '_blank', rel: 'noopener noreferrer', text: 'atis.guru page ↗' }) : null));
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, 'History')));
 }
 
 // the board's airports in order (favorites, then queried ones), narrowed by the filter box
