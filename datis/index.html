@@ -373,6 +373,8 @@ const KW_RULES = [
   ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST|CONTAMINATED|FLOODED|MEDIUM-POOR|GOOD-POOR)$/],
   ['wind', /^(WS|LLWS|SQ|\d{3}\d{2,3}G\d{2,3}KT|VRB\d{2,3}G\d{2,3}KT)$/],
   ['vis', /^[+-]?(VC|MI|BC|PR|DR|BL|FZ)?(FG|BR|HZ|FU|VA|DU|SA|DS|SS)$/],
+  ['vis', /^(MIST|FOG|HAZE|SMOKE)$/],
+  ['precip', /^(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
   ['vis', /^(BKN|OVC|VV)00[0-4]$/],
   ['precip', /^[+-]?(VC)?(SH|TS)$|^[+-]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP)+$/],
 ];
@@ -393,7 +395,57 @@ const KW_PHRASES = [
   ['rwy', /^BA (POOR|MEDIUM-POOR)$/],
   ['rwy', /^(STANDING WATER|WATER PATCHES)$/],
   ['wind', /^WIND SHEAR$/],
+  ['ops', /^(RUNWAY )?(GUARD )?LIGHTS (OUT|OUT OF SERVICE|UNSERVICEABLE)$/],
+  ['precip', /^((LIGHT|MODERATE|HEAVY) )?(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
+  ['precip', /^(LIGHT|MODERATE|HEAVY) SNOW$/],
 ];
+
+// AOAWS spelled-out ATIS (Sean 2026-12-29): numbers are words or spaced digits,
+// e.g. VISIBILITY 4 THOUSAND METRES, BROKEN 2 HUNDRED FEET, CODE. 5 . 5 . 5 .
+const SPELL_DIGIT = { ZERO: 0, ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9 };
+const spellDigit = (t) => (/^\d$/.test(t) ? Number(t) : SPELL_DIGIT[t]);
+// Parse "<digits> THOUSAND [<digits> HUNDRED]" / "<digits> HUNDRED" / "<digits>"
+// starting at cores[i]; digit groups may be spaced ("1 0 THOUSAND" = 10000).
+function spellNumber(cores, i) {
+  let j = i, value = 0, seen = false;
+  while (j < cores.length) {
+    let group = 0, digits = 0;
+    while (j < cores.length && spellDigit(cores[j]) !== undefined) { group = group * 10 + spellDigit(cores[j]); j++; digits++; }
+    if (!digits) break;
+    if (cores[j] === 'THOUSAND') { value += group * 1000; j++; seen = true; continue; }
+    if (cores[j] === 'HUNDRED') { value += group * 100; j++; seen = true; continue; }
+    value += group; seen = true; break;
+  }
+  return seen ? { value, len: j - i } : null;
+}
+// Returns { cls, n } (cls '' = consume n tokens unmarked) or null.
+function spelledMatch(cores) {
+  const [a, b] = cores;
+  const at = /^[.,;:]$/.test(b || '') ? 2 : 1; // AOAWS puts a lone comma after the label
+  if (a === 'VISIBILITY') {
+    const num = spellNumber(cores, at);
+    if (num && /^(METRES|METERS)$/.test(cores[at + num.len] || ''))
+      return { cls: num.value < 5500 ? 'vis' : '', n: at + num.len + 1 };
+  }
+  if (a === 'BROKEN' || a === 'OVERCAST') {
+    const num = spellNumber(cores, at);
+    if (num && cores[at + num.len] === 'FEET')
+      return { cls: num.value <= 400 ? 'vis' : '', n: at + num.len + 1 };
+  }
+  // SURFACE CONDITION CODE 5 5 5 / CONDITION CODE 3 3 3 (spelled or spaced digits)
+  const codeAt = cores.indexOf('CODE');
+  if ((a === 'SURFACE' || a === 'CONDITION' || a === 'CODE') && codeAt >= 0 && codeAt <= 2) {
+    const ds = cores.slice(codeAt + 1, codeAt + 4).map(spellDigit);
+    if (ds.length === 3 && ds.every((d) => d !== undefined))
+      return { cls: ds.some((d) => d < 5) ? 'rwy' : '', n: codeAt + 4 };
+  }
+  if (/^GUST(ING|S)?$/.test(a)) {
+    const num = spellNumber(cores, 1);
+    if (num && cores[1 + num.len] === 'KNOTS') return { cls: 'wind', n: 2 + num.len };
+    return { cls: 'wind', n: 1 };
+  }
+  return null;
+}
 function kwClass(core) {
   const rvr = /^R\d{2}[LCR]?\/P?(\d{3,4})(?:VP?\d{3,4})?(FT)?$/.exec(core);
   if (rvr) return Number(rvr[1]) < (rvr[2] ? 1800 : 550) ? 'vis' : '';
@@ -412,11 +464,13 @@ function highlight(text, on = true) {
     // phrases first, longest (up to 5 tokens) wins; RCC/RCR groups judged as a whole
     let cls = '', span = 1;
     const cores = [c], idx = [i];
-    for (let k = i + 2; k < parts.length && cores.length < 5; k += 2) {
+    for (let k = i + 2; k < parts.length && cores.length < 8; k += 2) {
       if (!/^\s+$/.test(parts[k - 1])) break;
       cores.push(core(parts[k])); idx.push(k);
     }
-    for (let n = cores.length; n >= 2 && !cls; n--) {
+    const spelled = spelledMatch(cores);
+    if (spelled) { cls = spelled.cls; span = idx[spelled.n - 1] - i + 1; if (!cls) { out.push(parts.slice(i, i + span).join('')); i += span - 1; continue; } }
+    for (let n = Math.min(cores.length, 5); n >= 2 && !cls; n--) {
       const joined = cores.slice(0, n).join(' ');
       if ((cores[0] === 'RCC' || cores[0] === 'RCR') && n === 2 && /^\d\/\d\/\d$/.test(cores[1])) {
         cls = cores[1].split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = idx[1] - i + 1; break;
