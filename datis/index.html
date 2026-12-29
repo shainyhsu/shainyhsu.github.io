@@ -322,7 +322,8 @@ async function loadMetNo(icaos) {
   const list = [...new Set(icaos)].filter((i) => ICAO_RE.test(i) && !metno?.asked?.has(i));
   if (!list.length) return;
   const m = metno && !metno.error ? metno : { asked: new Set(metno?.asked || []), airports: {} };
-  list.forEach((i) => m.asked.add(i));
+  list.forEach((i) => { m.asked.add(i); (m.pending ??= new Set()).add(i); });
+  metno = m; // publish asked/pending at once, so a concurrent adhoc query merges instead of racing
   try {
     const [mt, tf] = await Promise.all(['metar', 'taf'].map(async (k) => {
       const res = await fetch(`${MET_NO}/${k}.txt?icao=${list.join(',')}`, { cache: 'no-store' });
@@ -342,7 +343,8 @@ async function loadMetNo(icaos) {
   } catch (e) {
     m.error = `MET Norway: ${e.message || e}`;
   }
-  metno = m;
+  list.forEach((i) => m.pending.delete(i));
+  if (!metno || metno === m) metno = m; // a full refresh may have replaced it meanwhile
 }
 
 // Sean 12:35 「各機場的METAR / TAF 要跟在各機場datis後面」: the block goes in each card after its D-ATIS, and after the
@@ -416,7 +418,8 @@ function wxBlock(icao, open) {
   const og = !mn && token && wx && !wx.error ? wx.airports?.[icao] : null;
   const a = mn || og;
   if (!a) {
-    if (metno && !metno.error && metno.asked.has(icao) && !(token && wx && !wx.error)) return [h('p', { class: 'muted', text: `No METAR/TAF from MET Norway for ${icao}.` })];
+    if (!metno?.asked?.has(icao) || metno.pending?.has(icao)) return [h('p', { class: 'muted', text: 'Reading METAR/TAF from MET Norway…' })];
+    if (metno && !metno.error && !(token && wx && !wx.error)) return [h('p', { class: 'muted', text: `No METAR/TAF from MET Norway for ${icao}.` })];
     if (!token || !wx || wx.error) return [];
     return [h('p', { class: 'muted', text: 'No METAR/TAF in the collector\'s OGIMET copy (it reads the README airports).' })];
   }
@@ -731,6 +734,11 @@ function renderCard(icao) {
 async function queryLatest(icao) {
   board.set(icao, { ...board.get(icao), status: 'loading' });
   renderCard(icao);
+  // adhoc airports are not in the board's MET Norway read; fetch theirs too (Sean 2026-12-29, RJNT test)
+  const ensureWx = () => {
+    if (!metno?.asked?.has(icao)) loadMetNo([icao]).then(() => { renderCard(icao); ensureWx(); });
+  };
+  ensureWx();
   try {
     let list = atisOf(await af({ text: icao, since: sinceIso(DAY_MS), limit: '30' }), icao);
     if (!list.length) list = atisOf(await af({ text: icao, since: sinceIso(WEEK_MS), limit: '20' }), icao);
