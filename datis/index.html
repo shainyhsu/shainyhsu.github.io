@@ -394,13 +394,14 @@ const KW_PHRASES = [
   // clearance / runway-in-use phrases (Sean 2026-12-30): teal, not a warning;
   // listed after the closure rule above so CLSD magenta always wins
   ['clear', /^(ARRIVALS?|DEPARTURES?)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
-  ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS) (APCH|APPROACH)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS| CAT (I|II|III))? (APCH|APPROACH)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(EXP|EXPECT) (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (AFTER|BEFORE|FROM) \d{4}Z?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? IN USE$/],
   ['clear', /^(LANDING|TAKEOFF|TAKE-OFF|DEPARTURE|ARRIVAL) (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (FOR )?(LANDING|TAKEOFF|TAKE-OFF|DEPARTURES?|ARRIVALS?)$/],
   // approach available on request / parallel ops in progress: positive ops info, teal
-  ['clear', /^(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS) (APCH|APPROACH) (IS )?(AVBL|AVAILABLE)( ON (REQ|REQUEST))?( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
-  ['clear', /^(INDEPENDENT|SIMULTANEOUS) PARALLEL (DEPARTURES?|ARRIVALS?|APPROACH(ES)?|OPS|OPERATIONS) IN PROGRESS$/],
+  ['clear', /^(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS)? (APCH|APPROACH) (IS )?(AVBL|AVAILABLE)( ON (REQ|REQUEST))?( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(INDEPENDENT|SIMULTANEOUS) PARALLEL (DEPARTURES?|ARRIVALS?|APPROACH(ES)?|APCHS?|DEPS?|ARRS?|OPS|OPERATIONS) IN PROGRESS$/],
   // whole-sentence warnings: SIG WS forecast (wind yellow), navaid fluctuation (ops magenta,
   // same family as ILS/GP U/S above)
   ['wind', /^SIG (WS|LLWS|WIND SHEAR)( (FCST|FORECAST|REPORTED|EXP|EXPECTED))?( (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?)?$/],
