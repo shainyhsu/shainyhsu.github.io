@@ -281,6 +281,48 @@ let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | {
 let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
+
+// ---- offline (Sean 2026-12-30 「斷網時要可離線瀏覽紀錄」) ----
+// The service worker caches the page itself; the last data read is kept in
+// localStorage and shown, marked Offline, when a fetch fails. Weather data
+// only, never credentials. In a share link (token placeholder 'share') only
+// the locked airports are cached, so offline cannot show unshared airports.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const CACHE_KEY = 'datis.cache.v1';
+const HIST_KEY = 'datis.hist.v1';
+const shareMode = () => token === 'share';
+const cacheable = (icao) => !shareMode() || fav.includes(icao);
+let cacheAt = ''; // when the cached board data was read (ISO)
+function readStore(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+function writeStore(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; }
+}
+function filterAirports(obj) {
+  if (!obj || typeof obj !== 'object' || !shareMode()) return obj;
+  return Object.fromEntries(Object.entries(obj).filter(([i]) => fav.includes(i)));
+}
+function saveCache() {
+  const keep = { ...(readStore(CACHE_KEY)?.board || {}) };
+  for (const i of Object.keys(keep)) if (!cacheable(i)) delete keep[i];
+  for (const [i, e] of board) if (cacheable(i) && e.latest?.length) keep[i] = { status: 'ok', latest: e.latest };
+  const v = { at: new Date().toISOString(), board: keep,
+    guru: guru && !guru.error ? { ...guru, airports: filterAirports(guru.airports) } : null,
+    wx: wx && !wx.error ? { ...wx, airports: filterAirports(wx.airports) } : null,
+    metno: metno && !metno.error ? { checked: metno.checked, airports: filterAirports(metno.airports) } : null };
+  if (writeStore(CACHE_KEY, v)) cacheAt = v.at;
+  else { try { localStorage.removeItem(HIST_KEY); } catch {} writeStore(CACHE_KEY, v); } // quota: history goes first
+}
+function hydrateCache() {
+  const v = readStore(CACHE_KEY);
+  if (!v) return;
+  cacheAt = v.at || '';
+  for (const [i, e] of Object.entries(v.board || {}))
+    if (cacheable(i) && e.latest?.length) board.set(i, { status: 'ok', latest: e.latest, offline: true });
+  if (v.guru && !guru) guru = v.guru;
+  if (v.wx && !wx) wx = v.wx;
+  if (v.metno && !metno) metno = { checked: v.metno.checked, airports: v.metno.airports || {},
+    asked: new Set(Object.keys(v.metno.airports || {})), pending: new Set(), offline: true };
+}
 let lastLoad = 0;
 let expandAll = false;
 let hGroups = [];
@@ -314,9 +356,10 @@ async function loadGuru() {
   if (!token) { guru = null; return; }
   try {
     const res = await ghGet(GURU_URL);
-    guru = res.ok ? await res.json() : { error: ghWhy(res.status) };
+    if (res.ok) { guru = await res.json(); saveCache(); }
+    else if (!guru || guru.error) guru = { error: ghWhy(res.status) };
   } catch (e) {
-    guru = { error: `cannot reach GitHub: ${e.message || e}` };
+    if (!guru || guru.error) guru = { error: `cannot reach GitHub: ${e.message || e}` };
   }
 }
 
@@ -327,9 +370,10 @@ async function loadWx() {
   if (!token) { wx = null; return; }
   try {
     const res = await ghGet(WX_URL);
-    wx = res.ok ? await res.json() : { error: ghWhy(res.status) };
+    if (res.ok) { wx = await res.json(); saveCache(); }
+    else if (!wx || wx.error) wx = { error: ghWhy(res.status) };
   } catch (e) {
-    wx = { error: `cannot reach GitHub: ${e.message || e}` };
+    if (!wx || wx.error) wx = { error: `cannot reach GitHub: ${e.message || e}` };
   }
 }
 
@@ -349,9 +393,11 @@ async function loadMetNo(icaos) {
       if (!res.ok) throw new Error(`answered ${res.status}`);
       return res.text();
     }));
+    const seen = new Set();
     const add = (txt, kind) => txt.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => {
       const i = (l.match(/\b([A-Z][A-Z0-9]{3})\b/) || [])[1];
       if (!i || !list.includes(i)) return;
+      if (!seen.has(i)) { seen.add(i); m.airports[i] = { metar: [], taf: [] }; } // fresh read replaces the cached copy
       const text = /^(METAR|SPECI|TAF)\b/.test(l) ? l : `${kind === 'metar' ? 'METAR' : 'TAF'} ${l}`;
       (m.airports[i] ??= { metar: [], taf: [] })[kind].push({ text: kind === 'taf' ? tafLines(text) : text });
     });
@@ -359,8 +405,11 @@ async function loadMetNo(icaos) {
     for (const i of list) { const a = m.airports[i]; if (a) { a.metar = a.metar.slice(-2).reverse(); a.taf = a.taf.slice(-2).reverse(); } }
     m.checked = new Date().toISOString();
     delete m.error;
+    delete m.offline;
+    saveCache();
   } catch (e) {
-    m.error = `MET Norway: ${e.message || e}`;
+    if (!Object.keys(m.airports).length) m.error = `MET Norway: ${e.message || e}`;
+    else m.offline = true; // keep the cached METAR/TAF, wxBlock marks it
   }
   list.forEach((i) => m.pending.delete(i));
   if (!metno || metno === m) metno = m; // a full refresh may have replaced it meanwhile
@@ -532,7 +581,7 @@ function wxBlock(icao, open) {
     h('summary', {}, h('span', { class: 'k-metar', text: `METAR ${at(a.metar[0])}` }), ' · ',
       h('span', { class: 'k-taf', text: `TAF ${at(a.taf[0])}` })),
     ...a.metar.map(wxPre('metar')), ...a.taf.map(wxPre('taf')),
-    h('p', { class: 'by muted', text: mn ? `MET Norway, read at ${zTime(metno.checked)}`
+    h('p', { class: 'by muted', text: mn ? `MET Norway, read at ${zTime(metno.checked)}${metno.offline ? ' · Offline' : ''}`
       : `OGIMET, read at ${zTime(wx.checked)}` }))];
 }
 
@@ -782,6 +831,8 @@ const staleLive = (e) => e?.status === 'ok' && (e.latest || []).length > 0 && e.
 
 function card(icao, e, open) {
   const body = [];
+  if (e?.offline && e.latest?.length)
+    body.push(h('p', { class: 'warn', text: `Offline · last data read at ${zTime(cacheAt)}` }));
   if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: 'Loading…' }));
   else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
   else if (e.status === 'none') body.push(h('p', { class: 'muted', text: 'No D-ATIS for this airport on airframes.io in 7 days (it may have none, or nobody requested it).' }));
@@ -834,7 +885,7 @@ function renderCard(icao) {
 }
 
 async function queryLatest(icao) {
-  board.set(icao, { ...board.get(icao), status: 'loading' });
+  if (!board.get(icao)?.latest?.length) board.set(icao, { ...board.get(icao), status: 'loading' });
   renderCard(icao);
   // adhoc airports are not in the board's MET Norway read; fetch theirs too (Sean 2026-12-29, RJNT test)
   const ensureWx = () => {
@@ -852,8 +903,11 @@ async function queryLatest(icao) {
       groups.sort((x, y) => y.rx.localeCompare(x.rx));
     }
     board.set(icao, { status: groups.length ? 'ok' : 'none', latest: latestByType(groups) });
+    if (groups.length) saveCache();
   } catch (e) {
-    board.set(icao, { ...board.get(icao), status: 'error', error: explain(e) });
+    const prev = board.get(icao);
+    if (prev?.latest?.length) board.set(icao, { ...prev, status: 'ok', offline: true });
+    else board.set(icao, { ...prev, status: 'error', error: explain(e) });
   }
   const st = board.get(icao);
   if (token && !guru && !boardBusy && (st.status !== 'ok' || staleLive(st))) await loadGuru(); // Reload of one card
@@ -876,10 +930,10 @@ async function loadBoardOnce() {
     return;
   }
   setStatus('#liveStatus', `Querying ${fav.length} selected airports…`);
-  for (const i of fav) board.set(i, { ...board.get(i), status: 'loading' });
+  for (const i of fav) if (!board.get(i)?.latest?.length) board.set(i, { ...board.get(i), status: 'loading' });
   renderBoard();
   const t0 = Date.now();
-  metno = null; // a full refresh reads MET Norway again
+  if (metno) metno = { ...metno, asked: new Set(), pending: new Set() }; // re-read, keep cached copy as fallback
   const wxRead = Promise.all([loadWx(), loadMetNo([...fav])]).then(() => { renderBoard(); renderHistWx(); });
   await pool([...fav], 3, queryLatest);
   await wxRead;
@@ -887,7 +941,8 @@ async function loadBoardOnce() {
   if (token && lacking.length) { await loadGuru(); lacking.forEach(renderCard); }
   const ok = fav.filter((i) => board.get(i)?.status === 'ok').length;
   const wxNote = metno && !metno.error ? '' : !token ? ` · METAR/TAF: ${metno?.error || 'MET Norway unread'}` : wx?.error ? ` · METAR/TAF: ${wx.error}` : '';
-  setStatus('#liveStatus', `Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}${wxNote}`);
+  const off = fav.some((i) => board.get(i)?.offline);
+  setStatus('#liveStatus', `${off ? `Offline · showing data read at ${zTime(cacheAt)} · ` : ''}Done at ${zTime(new Date().toISOString())} (${((Date.now() - t0) / 1000).toFixed(1)} s) · D-ATIS at ${ok} of ${fav.length}${wxNote}`, off);
   $('#btnRefresh').disabled = false;
 }
 
@@ -1024,8 +1079,20 @@ async function loadHistory() {
     hShown = 200;
     hMeta = { icao, r, notes };
     renderHistory();
+    if (cacheable(icao)) { // offline copy: newest 500 records, quota-safe
+      const all = readStore(HIST_KEY) || {};
+      all[icao] = { at: new Date().toISOString(), range: $('#hRange').value, notes, groups: hGroups.slice(0, 500) };
+      if (!writeStore(HIST_KEY, all)) { all[icao].groups = hGroups.slice(0, 100); writeStore(HIST_KEY, all); }
+    }
   } catch (e) {
-    setStatus('#histStatus', explain(e), true);
+    const c = cacheable(icao) ? (readStore(HIST_KEY) || {})[icao] : null;
+    if (c?.groups?.length) {
+      hGroups = c.groups;
+      markUntil(hGroups);
+      hShown = 200;
+      hMeta = { icao, r, notes: [`Offline · cached ${zDate(c.at)}`] };
+      renderHistory();
+    } else setStatus('#histStatus', `${explain(e)} No cached history for ${icao} on this device.`, true);
   } finally {
     $('#hGo').disabled = false;
     renderHistWx();
@@ -1234,9 +1301,12 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board });
 
 importFavFromHash();
+hydrateCache();
+addEventListener('offline', renderBoard);
+addEventListener('online', loadBoard);
 show('live');
 loadBoard();
 </script>
