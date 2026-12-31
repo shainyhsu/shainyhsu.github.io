@@ -397,6 +397,29 @@ async function loadRunway() {
   }
 }
 
+// queried airports start ADS-B runway sampling (Sean 2026-12-31): an explicit Live
+// query (adhoc button, Enter, card Reload) or a History load registers the airport
+// with the datis-share Worker, authorized by this page's read-only token (verified
+// there, never stored); share-link viewers cannot register. At most 8 airports are
+// sampled (4 resident + 4 queried, least recently queried evicted), a queried one
+// leaves 7 days after its last query. Registration is throttled per device.
+const WATCH_URL = 'https://datis-share.shainydrew.workers.dev/watch';
+const watchNote = new Map(); // ICAO -> registration answer, for the History note
+async function registerWatch(icao) {
+  if (!token || shareMode() || !ICAO_RE.test(icao)) return;
+  const reg = readStore('datis.watchReg') || {};
+  if (Date.now() - (reg[icao] || 0) < 6 * 3600e3 && watchNote.has(icao)) return;
+  try {
+    const res = await fetch(WATCH_URL, { method: 'POST', cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ icao }) });
+    const data = await res.json().catch(() => ({}));
+    watchNote.set(icao, res.ok ? data : { error: data.error || `watch answered ${res.status}` });
+    if (res.ok) { reg[icao] = Date.now(); writeStore('datis.watchReg', reg); }
+  } catch (e) { watchNote.set(icao, { error: `cannot reach watch: ${e.message || e}` }); }
+  if (hMeta?.icao === icao) renderHistory();
+}
+
 // MET Norway tafmetar (Sean 2026-12-28 22:53 「要」: METAR/TAF without the token): api.met.no sends CORS headers and needs
 // no key, so the page reads it directly, every airport in one call; OGIMET's collector copy (token) is the fallback
 const MET_NO = 'https://api.met.no/weatherapi/tafmetar/1.0';
@@ -879,7 +902,7 @@ function card(icao, e, open) {
       fav.includes(icao) ? null : h('span', { class: 'tag', text: 'not a favorite' })),
     ...body,
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao) }, 'Reload'),
+      h('button', { type: 'button', class: 'btn quiet', onclick: () => queryLatest(icao, true) }, 'Reload'),
       h('button', { type: 'button', class: 'btn quiet', onclick: () => openHistory(icao) }, 'History')));
 }
 
@@ -898,7 +921,7 @@ function renderBoard() {
   if (ICAO_RE.test(f) && !board.has(f)) {
     box.replaceChildren(
       h('p', { text: `${f} is not in your favorites.` }),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => queryLatest(f) }, `Query ${f}`)));
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => queryLatest(f, true) }, `Query ${f}`)));
     box.hidden = false;
   } else {
     box.hidden = true;
@@ -912,7 +935,8 @@ function renderCard(icao) {
   old.replaceWith(card(icao, board.get(icao), document.querySelectorAll('.card').length === 1));
 }
 
-async function queryLatest(icao) {
+async function queryLatest(icao, register = false) {
+  if (register) registerWatch(icao);
   if (!board.get(icao)?.latest?.length) board.set(icao, { ...board.get(icao), status: 'loading' });
   renderCard(icao);
   // adhoc airports are not in the board's MET Norway read; fetch theirs too (Sean 2026-12-29, RJNT test)
@@ -1079,6 +1103,7 @@ function mergeLive(stored, live) {
 async function loadHistory() {
   const icao = $('#hIcao').value.trim().toUpperCase();
   if (!ICAO_RE.test(icao)) { setStatus('#histStatus', 'Enter a 4-character ICAO code.', true); return; }
+  registerWatch(icao);
   const now = Date.now();
   const r = rangeOf($('#hRange').value, now);
   const notes = [];
@@ -1223,7 +1248,16 @@ const USAGE = [
 // a 30-min snapshot sample, not every movement: n and the covered period are stated, no verdict is drawn
 function actualChart(kind, title, w) {
   const a = runwayData?.airports?.[hMeta.icao];
-  if (!a) return null;
+  if (!a) {
+    const note = watchNote.get(hMeta.icao);
+    if (note?.sampling) return h('figure', { class: 'chart actual' },
+      h('figcaption', {}, h('strong', { text: title })),
+      h('p', { class: 'note muted', text: `Added to ADS-B runway sampling ${zDate(note.first)}; sampling starts with the next collector run (every 30 min), no events yet.` }));
+    return null;
+  }
+  if (a.noGeometry) return h('figure', { class: 'chart actual' },
+    h('figcaption', {}, h('strong', { text: title })),
+    h('p', { class: 'note muted', text: `No runway geometry for ${hMeta.icao} in OurAirports, so ADS-B runway sampling cannot classify its traffic.` }));
   const inWin = (t) => { const hh = (t / 3600e3) % 24; return w.all || (hh >= w.from && hh < w.from + w.len) || (w.from + w.len > 24 && hh < w.from + w.len - 24); };
   const ev = (a.events || []).filter((e) => e.kind === kind && Date.parse(e.t) >= hMeta.r.start && Date.parse(e.t) < hMeta.r.end && inWin(Date.parse(e.t)));
   const counts = new Map();
@@ -1236,7 +1270,9 @@ function actualChart(kind, title, w) {
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
       h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
-      : [h('p', { class: 'note muted', text: 'No aircraft sampled on final / initial climb in this range yet.' })]));
+      : [h('p', { class: 'note muted', text: a.watchSince
+        ? `Sampling since ${zDate(a.watchSince)}; no aircraft sampled on final / initial climb in this range yet.`
+        : 'No aircraft sampled on final / initial climb in this range yet.' })]));
 }
 function renderUsage(w) {
   const charts = USAGE.map(([type, title, keyOf]) => {
@@ -1258,8 +1294,12 @@ function renderUsage(w) {
     if (i === 2) { const a = actualChart('dep', 'Actual departure runways (ADS-B)', w); if (a) withActual.push(a); }
   });
   charts.length = 0; charts.push(...withActual);
-  if (runwayData?.airports && !runwayData.airports[hMeta.icao])
-    charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: RCSS, RJCC, VHHH, RCMQ).` }));
+  const sampledList = runwayData?.watch?.sampled?.join(', ') || 'RCSS, RJCC, VHHH, RCMQ';
+  const wNote = watchNote.get(hMeta.icao);
+  if (wNote?.error)
+    charts.push(h('p', { class: 'note muted', text: `${hMeta.icao} could not be added to ADS-B runway sampling: ${wNote.error}.` }));
+  else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
+    charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb; a sample, not every movement.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
@@ -1342,7 +1382,7 @@ $('#btnSettings').addEventListener('click', () => openSettings());
 $('#filter').addEventListener('input', renderBoard);
 $('#filter').addEventListener('keydown', (ev) => {
   const f = $('#filter').value.trim().toUpperCase();
-  if (ev.key === 'Enter' && ICAO_RE.test(f)) queryLatest(f);
+  if (ev.key === 'Enter' && ICAO_RE.test(f)) queryLatest(f, true);
 });
 $('#hGo').addEventListener('click', loadHistory);
 $('#hIcao').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory(); });
