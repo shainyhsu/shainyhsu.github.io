@@ -269,6 +269,7 @@ function renderAirportChoices() {
       fav = fav.includes(icao) ? fav.filter((x) => x !== icao)
         : POTENTIAL_AIRPORTS.filter((x) => x === icao || fav.includes(x));
       saveFav(fav);
+      if (!fav.includes(icao)) queried.delete(icao);
       renderAirportChoices();
       board.clear();
       loadBoard();
@@ -288,7 +289,7 @@ function saveToken(t) { try { if (t) localStorage.setItem('datis.token', t); els
 let token = loadToken();
 let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
 let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
-let runwayData = null; // runway.json { checked, src, airports: { ICAO: { from, last, events: [{t,kind,rwy}] } } }
+let runwayData = null; // runway.json { checked, src, airports: { ICAO: { from, last, events: [{t,kind,rwy,cat}] } } }
 let airnavData = null; // airnav.json { checked, src, airports: { ICAO: [{ t, land: {rwy:pct}, dep: {rwy:pct} }] } }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
@@ -303,6 +304,12 @@ const CACHE_KEY = 'datis.cache.v1';
 const HIST_KEY = 'datis.hist.v1';
 const shareMode = () => token === 'share';
 const cacheable = (icao) => !shareMode() || fav.includes(icao);
+// Sean 2027-01-01: cached cards of airports no longer selected reappeared in the
+// Live list (VHHH 'not a favorite' + Offline under a selected RJTT). The cache
+// must never widen the selection: hydrate/save only selected airports, and the
+// Live list shows a non-selected airport only if it was explicitly queried
+// this session (adhoc), never merely because it sits in the cache/board.
+const queried = new Set();
 let cacheAt = ''; // when the cached board data was read (ISO)
 function readStore(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
 function writeStore(key, v) {
@@ -313,9 +320,8 @@ function filterAirports(obj) {
   return Object.fromEntries(Object.entries(obj).filter(([i]) => fav.includes(i)));
 }
 function saveCache() {
-  const keep = { ...(readStore(CACHE_KEY)?.board || {}) };
-  for (const i of Object.keys(keep)) if (!cacheable(i)) delete keep[i];
-  for (const [i, e] of board) if (cacheable(i) && e.latest?.length) keep[i] = { status: 'ok', latest: e.latest };
+  const keep = {};
+  for (const [i, e] of board) if (fav.includes(i) && cacheable(i) && e.latest?.length) keep[i] = { status: 'ok', latest: e.latest };
   const v = { at: new Date().toISOString(), board: keep,
     guru: guru && !guru.error ? { ...guru, airports: filterAirports(guru.airports) } : null,
     wx: wx && !wx.error ? { ...wx, airports: filterAirports(wx.airports) } : null,
@@ -330,7 +336,7 @@ function hydrateCache() {
   if (!v) return;
   cacheAt = v.at || '';
   for (const [i, e] of Object.entries(v.board || {}))
-    if (cacheable(i) && e.latest?.length) board.set(i, { status: 'ok', latest: e.latest, offline: true });
+    if (fav.includes(i) && cacheable(i) && e.latest?.length) board.set(i, { status: 'ok', latest: e.latest, offline: true });
   if (v.guru && !guru) guru = v.guru;
   if (v.wx && !wx) wx = v.wx;
   if (v.runway && !runwayData) runwayData = v.runway;
@@ -931,7 +937,7 @@ function card(icao, e, open) {
 // the board's airports in order (favorites, then queried ones), narrowed by the filter box
 function boardList() {
   const f = $('#filter').value.trim().toUpperCase();
-  const order = [...fav, ...[...board.keys()].filter((i) => !fav.includes(i))];
+  const order = [...fav, ...[...queried].filter((i) => !fav.includes(i) && board.has(i))];
   return f ? order.filter((i) => i.includes(f)) : order;
 }
 
@@ -958,7 +964,7 @@ function renderCard(icao) {
 }
 
 async function queryLatest(icao, register = false) {
-  if (register) registerWatch(icao);
+  if (register) { queried.add(icao); registerWatch(icao); }
   if (!board.get(icao)?.latest?.length) board.set(icao, { ...board.get(icao), status: 'loading' });
   renderCard(icao);
   // adhoc airports are not in the board's MET Norway read; fetch theirs too (Sean 2026-12-29, RJNT test)
@@ -1268,7 +1274,9 @@ const USAGE = [
 ];
 // actual use from ADS-B snapshots (collector/runway.mjs), same range and daily hours as the ATIS charts;
 // a 30-min snapshot sample, not every movement: n and the covered period are stated, no verdict is drawn
-function actualChart(kind, title, w) {
+// Sean 2027-01-01: main row is biz jets only (cat=biz from collector/runway.mjs);
+// all-traffic ADS-B and AirNav are demoted to a collapsed secondary block, data kept.
+function actualChart(kind, title, w, bizOnly = false) {
   const a = runwayData?.airports?.[hMeta.icao];
   if (!a) {
     const note = watchNote.get(hMeta.icao);
@@ -1281,18 +1289,20 @@ function actualChart(kind, title, w) {
     h('figcaption', {}, h('strong', { text: title })),
     h('p', { class: 'note muted', text: `No runway geometry for ${hMeta.icao} in OurAirports, so ADS-B runway sampling cannot classify its traffic.` }));
   const inWin = (t) => { const hh = (t / 3600e3) % 24; return w.all || (hh >= w.from && hh < w.from + w.len) || (w.from + w.len > 24 && hh < w.from + w.len - 24); };
-  const ev = (a.events || []).filter((e) => e.kind === kind && Date.parse(e.t) >= hMeta.r.start && Date.parse(e.t) < hMeta.r.end && inWin(Date.parse(e.t)));
+  const ev = (a.events || []).filter((e) => e.kind === kind && (!bizOnly || e.cat === 'biz') && Date.parse(e.t) >= hMeta.r.start && Date.parse(e.t) < hMeta.r.end && inWin(Date.parse(e.t)));
   const counts = new Map();
   for (const e of ev) counts.set(e.rwy, (counts.get(e.rwy) || 0) + 1);
   const rows = [...counts].map(([k, n]) => ({ k, n, pct: ev.length ? n / ev.length : 0 })).sort((x, y) => y.n - x.n);
   const cov = `sampled every 30 min · covered ${zDate(a.from)} – ${zDate(a.last)}`;
   return h('figure', { class: 'chart actual', style: '--lab:6' },
-    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
+    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length}${bizOnly && ev.length && ev.length < 10 ? ' (sparse sample)' : ''} · ${cov}` })),
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
       h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
-      : [h('p', { class: 'note muted', text: a.watchSince
+      : [h('p', { class: 'note muted', text: bizOnly
+        ? `No biz jet sampled in this range yet (n=0; biz jets are sparse in 30-min snapshots, older events carry no type category). Sampling covered ${zDate(a.from)} – ${zDate(a.last)}.`
+        : a.watchSince
         ? `Sampling since ${zDate(a.watchSince)}; no aircraft sampled on final / initial climb in this range yet.`
         : 'No aircraft sampled on final / initial climb in this range yet.' })]));
 }
@@ -1356,10 +1366,16 @@ function renderUsage(w) {
   const withActual = [];
   charts.forEach((c, i) => {
     if (c) withActual.push(c);
-    if (i === 0) { const a = actualChart('arr', 'Actual landing runways (ADS-B)', w); if (a) withActual.push(a);
-      withActual.push(airnavChart('arr', 'Actual landing runways (AirNav)', w)); }
-    if (i === 2) { const a = actualChart('dep', 'Actual departure runways (ADS-B)', w); if (a) withActual.push(a);
-      withActual.push(airnavChart('dep', 'Actual departure runways (AirNav)', w)); }
+    const secondary = (kind) => {
+      const all = actualChart(kind, kind === 'arr' ? 'Actual landing runways (all traffic, ADS-B)' : 'Actual departure runways (all traffic, ADS-B)', w);
+      const an = airnavChart(kind, kind === 'arr' ? 'Actual landing runways (AirNav, all traffic)' : 'Actual departure runways (AirNav, all traffic)', w);
+      return h('details', { class: 'secondary-stats' },
+        h('summary', { class: 'note muted', text: 'All-traffic statistics (secondary)' }), all, an);
+    };
+    if (i === 0) { const a = actualChart('arr', 'Actual landing runways (biz jets, ADS-B)', w, true); if (a) withActual.push(a);
+      withActual.push(secondary('arr')); }
+    if (i === 2) { const a = actualChart('dep', 'Actual departure runways (biz jets, ADS-B)', w, true); if (a) withActual.push(a);
+      withActual.push(secondary('dep')); }
   });
   charts.length = 0; charts.push(...withActual);
   const sampledList = runwayData?.watch?.sampled?.join(', ') || 'RCSS, RJCC, VHHH, RCMQ';
@@ -1369,7 +1385,7 @@ function renderUsage(w) {
   else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
     charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every 3 h, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb; a sample, not every movement.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Biz-jet use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, filtered to business-jet types; a sparse sample, not every movement — judge by n. All-traffic ADS-B and AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
@@ -1469,7 +1485,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried });
 
 importFavFromHash();
 hydrateCache();
