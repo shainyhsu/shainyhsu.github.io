@@ -145,6 +145,7 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .chart.stack .bar-label { grid-column: 1 / -1; }
 .bar-track { height: 14px; background: var(--track); border-radius: 0 4px 4px 0; }
 .bar-fill { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.chart.actual .bar-fill { background: var(--metar, #0e7c5b); } /* ADS-B actual use, green vs ATIS blue */
 .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; white-space: nowrap; }
 .note { margin: 0; font-size: .8rem; grid-column: 1 / -1; }
 .hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
@@ -275,6 +276,7 @@ function renderAirportChoices() {
 const GH = 'https://api.github.com/repos/shainyhsu/datis';
 const GURU_URL = `${GH}/contents/guru.json?ref=data`;
 const WX_URL = `${GH}/contents/wx.json?ref=data`;
+const RUNWAY_URL = `${GH}/contents/runway.json?ref=data`;
 const ghGet = (url) => fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
 const ghWhy = (s) => (s === 401 ? 'token invalid or expired' : s === 404 ? 'not found (the token has no access to datis, or the collector has not run yet)' : `GitHub answered ${s}`);
 function loadToken() { try { return localStorage.getItem('datis.token') || ''; } catch { return ''; } }
@@ -282,6 +284,7 @@ function saveToken(t) { try { if (t) localStorage.setItem('datis.token', t); els
 let token = loadToken();
 let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
 let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
+let runwayData = null; // runway.json { checked, src, airports: { ICAO: { from, last, events: [{t,kind,rwy}] } } }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
 
@@ -311,6 +314,7 @@ function saveCache() {
   const v = { at: new Date().toISOString(), board: keep,
     guru: guru && !guru.error ? { ...guru, airports: filterAirports(guru.airports) } : null,
     wx: wx && !wx.error ? { ...wx, airports: filterAirports(wx.airports) } : null,
+    runway: runwayData && !runwayData.error ? { ...runwayData, airports: filterAirports(runwayData.airports) } : null,
     metno: metno && !metno.error ? { checked: metno.checked, airports: filterAirports(metno.airports) } : null };
   if (writeStore(CACHE_KEY, v)) cacheAt = v.at;
   else { try { localStorage.removeItem(HIST_KEY); } catch {} writeStore(CACHE_KEY, v); } // quota: history goes first
@@ -323,6 +327,7 @@ function hydrateCache() {
     if (cacheable(i) && e.latest?.length) board.set(i, { status: 'ok', latest: e.latest, offline: true });
   if (v.guru && !guru) guru = v.guru;
   if (v.wx && !wx) wx = v.wx;
+  if (v.runway && !runwayData) runwayData = v.runway;
   if (v.metno && !metno) metno = { checked: v.metno.checked, airports: v.metno.airports || {},
     asked: new Set(Object.keys(v.metno.airports || {})), pending: new Set(), offline: true };
 }
@@ -377,6 +382,18 @@ async function loadWx() {
     else if (!wx || wx.error) wx = { error: ghWhy(res.status) };
   } catch (e) {
     if (!wx || wx.error) wx = { error: `cannot reach GitHub: ${e.message || e}` };
+  }
+}
+
+// actual runway use (Sean 2026-12-31): collector samples adsb.lol every run into runway.json
+async function loadRunway() {
+  if (!token) { runwayData = null; return; }
+  try {
+    const res = await ghGet(RUNWAY_URL);
+    if (res.ok) { runwayData = await res.json(); saveCache(); }
+    else if (!runwayData || runwayData.error) runwayData = { error: ghWhy(res.status) };
+  } catch (e) {
+    if (!runwayData || runwayData.error) runwayData = { error: `cannot reach GitHub: ${e.message || e}` };
   }
 }
 
@@ -1089,6 +1106,7 @@ async function loadHistory() {
     markUntil(hGroups);
     hShown = 200;
     hMeta = { icao, r, notes };
+    await loadRunway();
     renderHistory();
     if (cacheable(icao)) { // offline copy: newest 500 records, quota-safe
       const all = readStore(HIST_KEY) || {};
@@ -1201,6 +1219,25 @@ const USAGE = [
   ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || NOT_PARSED],
   ['DEP', 'Departure types', (r) => (r.dpt || []).join(', ') || NOT_STATED],
 ];
+// actual use from ADS-B snapshots (collector/runway.mjs), same range and daily hours as the ATIS charts;
+// a 30-min snapshot sample, not every movement: n and the covered period are stated, no verdict is drawn
+function actualChart(kind, title, w) {
+  const a = runwayData?.airports?.[hMeta.icao];
+  if (!a) return null;
+  const inWin = (t) => { const hh = (t / 3600e3) % 24; return w.all || (hh >= w.from && hh < w.from + w.len) || (w.from + w.len > 24 && hh < w.from + w.len - 24); };
+  const ev = (a.events || []).filter((e) => e.kind === kind && Date.parse(e.t) >= hMeta.r.start && Date.parse(e.t) < hMeta.r.end && inWin(Date.parse(e.t)));
+  const counts = new Map();
+  for (const e of ev) counts.set(e.rwy, (counts.get(e.rwy) || 0) + 1);
+  const rows = [...counts].map(([k, n]) => ({ k, n, pct: ev.length ? n / ev.length : 0 })).sort((x, y) => y.n - x.n);
+  const cov = `sampled every 30 min · covered ${zDate(a.from)} – ${zDate(a.last)}`;
+  return h('figure', { class: 'chart actual', style: '--lab:6' },
+    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
+    ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
+      h('span', { class: 'bar-label', text: r.k }),
+      h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
+      h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
+      : [h('p', { class: 'note muted', text: 'No aircraft sampled on final / initial climb in this range yet.' })]));
+}
 function renderUsage(w) {
   const charts = USAGE.map(([type, title, keyOf]) => {
     const s = shares(hGroups, type, keyOf, w);
@@ -1212,7 +1249,18 @@ function renderUsage(w) {
         h('span', { class: 'bar-label', text: r.k }),
         h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
         h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
-  }).filter(Boolean);
+  });
+  // actual ADS-B use directly under Landing runways (index 0) and Departure runways (index 2)
+  const withActual = [];
+  charts.forEach((c, i) => {
+    if (c) withActual.push(c);
+    if (i === 0) { const a = actualChart('arr', 'Actual landing runways (ADS-B)', w); if (a) withActual.push(a); }
+    if (i === 2) { const a = actualChart('dep', 'Actual departure runways (ADS-B)', w); if (a) withActual.push(a); }
+  });
+  charts.length = 0; charts.push(...withActual);
+  if (runwayData?.airports && !runwayData.airports[hMeta.icao])
+    charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: RCSS, RJCC, VHHH, RCMQ).` }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb; a sample, not every movement.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
