@@ -510,14 +510,18 @@ const KW_PHRASES = [
   ['ops', /^LVP (NOT IN FORCE|IN FORCE|NOT AVAILABLE|AVAILABLE)$/],
   ['ops', /^LOW VISIBILITY( PROCEDURES?)?$/],
   ['ops', /^(ILS|GP|LOC|DME|PAPI|ALS|RCLL|TDZL|CLL|REDL|RENL|VOR|NDB|TACAN|RADAR|RVR|ATIS|D-ATIS) (U\/S|OTS|NOT AVAILABLE|INOPERATIVE|OUT OF SERVICE|UNAVAILABLE|CLSD|CLOSED)$/],
-  ['ops', /^((ARRIVALS?|DEPARTURES?) )?(RWY|RUNWAY|TWY|TAXIWAY|APRON|STAND|GATE)( \d{2}[LCR]?(\/\d{2}[LCR]?)?| [A-Z]\d?| \d{1,3})?( IS)? (CLSD|CLOSED|NON OPERATIONAL|NOT OPERATIONAL|UNSERVICEABLE)( FOR (MAINT|MAINTENANCE|WIP|WORKS?|OPERATIONAL REASONS))?$/],
+  // whole-sentence closure, incl. JP form "RWY04/22 AND RWY16L/34R CLSD" (Sean 2027-01-01):
+  // one or more runway/taxiway groups joined by AND/&/comma, designator glued or spaced
+  ['ops', /^((ARRIVALS?|DEPARTURES?) )?((RWYS?|RUNWAYS?|TWY|TAXIWAY|APRON|STAND|GATE) ?(\d{2}[LCR]?(\/\d{2}[LCR]?)?|[A-Z]\d?|\d{1,3})?( ((AND|&) )?((RWYS?|RUNWAYS?|TWY|TAXIWAY|APRON|STAND|GATE) ?)?(\d{2}[LCR]?(\/\d{2}[LCR]?)?|[A-Z]\d?|\d{1,3}))*)( IS| ARE)? (CLSD|CLOSED|NON OPERATIONAL|NOT OPERATIONAL|UNSERVICEABLE)( FOR (MAINT|MAINTENANCE|WIP|WORKS?|OPERATIONAL REASONS))?$/],
   // clearance / runway-in-use phrases (Sean 2026-12-30): teal, not a warning;
   // listed after the closure rule above so CLSD magenta always wins
   ['clear', /^(ARRIVALS?|DEPARTURES?)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS| CAT (I|II|III))? (APCH|APPROACH)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(EXP|EXPECT) (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (AFTER|BEFORE|FROM) \d{4}Z?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? IN USE$/],
-  ['clear', /^(LANDING|TAKEOFF|TAKE-OFF|DEPARTURE|ARRIVAL) (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(LANDING|TAKEOFF|TAKE-OFF|DEPARTURE|ARRIVAL|LDG|DEP|ARR) (RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  // JP form "(APCH)ILS Y RWY34L" (Sean 2027-01-01): bracketed APCH prefix, letter variant, glued RWY
+  ['clear', /^(\(?APCH\)? ?)?(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS|LDA)( [A-Z])? ?(RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (FOR )?(LANDING|TAKEOFF|TAKE-OFF|DEPARTURES?|ARRIVALS?)$/],
   // approach available on request / parallel ops in progress: positive ops info, teal
   ['clear', /^(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS)? (APCH|APPROACH) (IS )?(AVBL|AVAILABLE)( ON (REQ|REQUEST))?( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
