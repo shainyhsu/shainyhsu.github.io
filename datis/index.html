@@ -153,6 +153,8 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; white-space: nowrap; }
 .note { margin: 0; font-size: .8rem; grid-column: 1 / -1; }
 .latest-neon { background: var(--neon-bg); color: var(--neon-ink); font-weight: 700; padding: 0 .35em; border-radius: 4px; }
+.latest-stale { background: #8a8a8a; color: #fff; font-weight: 700; padding: 0 .35em; border-radius: 4px; }
+.stale-tag { color: #e67e00; font-weight: 700; }
 .hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .hlist li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
 .hrow > summary { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 6px 0; }
@@ -1342,6 +1344,18 @@ function runwayChain(events, kind, steps = 3, cat = null) {
   }
   return chain;
 }
+// Sean 2027-01-01: latest chain step older than 1 hour is stale (grey +
+// orange tag), not fluorescent green. Pure, for tests.
+const latestStale = (t, now = Date.now()) => now - Date.parse(t) > 3600e3;
+// runway shares inside a trailing window, for the 3 h vs 30 h line. Pure.
+function runwayShares(events, kind, windowMs, now = Date.now()) {
+  const ev = (events || []).filter((e) => e.kind === kind && e.rwy
+    && now - Date.parse(e.t) < windowMs && Date.parse(e.t) <= now);
+  const counts = new Map();
+  for (const e of ev) counts.set(e.rwy, (counts.get(e.rwy) || 0) + 1);
+  return { n: ev.length, rows: [...counts].map(([k, n]) => ({ k, n, pct: ev.length ? n / ev.length : 0 }))
+    .sort((x, y) => y.n - x.n) };
+}
 function actualChart(kind, title, w) {
   const a = runwayData?.airports?.[hMeta.icao];
   if (!a) {
@@ -1364,14 +1378,16 @@ function actualChart(kind, title, w) {
   const fmt = (e) => `RWY ${e.rwy} · ${e.t.slice(0, 10)} ${zTime(e.t)} (${ago(e.t)})`;
   // Sean 2027-01-01: the newest event of the chain in fluorescent green,
   // the previous different-runway steps stay in the normal colour.
+  const staleLatest = chain.length && latestStale(chain[0].t);
   const latestLine = chain.length
     ? h('p', { class: 'note' },
-      h('span', { class: 'latest-neon', text: `Latest ${kind === 'arr' ? 'landing' : 'departure'}: ${fmt(chain[0])}` }),
+      h('span', { class: staleLatest ? 'latest-stale' : 'latest-neon', text: `Latest ${kind === 'arr' ? 'landing' : 'departure'}: ${fmt(chain[0])}` }),
+      staleLatest ? h('span', { class: 'stale-tag', text: ' stale' }) : '',
       chain.length > 1 ? ` ← ${chain.slice(1).map(fmt).join(' ← ')}` : '',
       chain.length < 3 ? ` (only ${chain.length} runway change${chain.length > 1 ? 's' : ''} seen)` : '')
     : h('p', { class: 'note', text: `No ${kind === 'arr' ? 'landing' : 'departure'} sample yet.` });
   const bizEv = (a.events || []).filter((e) => e.kind === kind && e.cat === 'biz');
-  const bizChain = runwayChain(a.events, kind, 1, 'biz');
+  const bizChainAll = runwayChain(a.events, kind, 3, 'biz');
   const bizGround = (a.events || []).filter((e) => e.kind === 'ground' && e.cat === 'biz')
     .sort((x, y) => Date.parse(y.t) - Date.parse(x.t))[0];
   const groundNote = bizGround ? ` · on ground ${bizGround.t.slice(0, 10)} ${zTime(bizGround.t)} (${ago(bizGround.t)})` : '';
@@ -1379,8 +1395,8 @@ function actualChart(kind, title, w) {
   // runway use do not accumulate statistics; only the latest three
   // runway-change steps and the latest biz-jet activity are kept and shown.
   const accumulate = a.accumulate !== false;
-  const bizLine = h('p', { class: 'note muted', text: bizChain.length
-    ? `Biz jets: latest ${fmt(bizChain[0])}${accumulate ? ` · n=${bizEv.length} sampled` : ''}${groundNote}`
+  const bizLine = h('p', { class: 'note muted', text: bizChainAll.length
+    ? `Biz jets: ${accumulate ? bizChainAll.map(fmt).join(' ← ') : `latest ${fmt(bizChainAll[0])}`}${accumulate ? ` · n=${bizEv.length} sampled` : ''}${groundNote}`
     : `Biz jets: ${accumulate ? 'n=0 sampled yet.' : 'no sample kept yet.'}${groundNote}` });
   if (!accumulate) return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }),
@@ -1391,6 +1407,10 @@ function actualChart(kind, title, w) {
     h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
     latestLine,
     bizLine,
+    h('p', { class: 'note muted', text: [3, 30].map((hrs) => {
+      const sh = runwayShares(a.events, kind, hrs * 3600e3);
+      return `Last ${hrs} h: ${sh.n ? sh.rows.map((r) => `RWY ${r.k} ${Math.round(r.pct * 100)}%`).join(' · ') : 'no sample'} (n=${sh.n})`;
+    }).join(' | ') }),
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
@@ -1477,7 +1497,7 @@ function renderUsage(w) {
   else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
     charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every 3 h, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the latest biz-jet sample as a secondary line. Airports with three or more runways, or irregular runway use, accumulate the sample for the latest 30 hours; others (including formerly irregular airports stable for 30 hours) keep only the latest three runway-change steps and the latest biz-jet activity, with no percentage chart. AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the biz-jet chain as a secondary line for accumulating airports; a latest step older than 1 hour turns grey with an orange stale tag, and accumulating airports show last-3-hour shares beside last-30-hour shares. Airports with three or more runways, or irregular runway use, accumulate the sample for the latest 30 hours; others (including formerly irregular airports stable for 30 hours) keep only the latest three runway-change steps and the latest biz-jet activity, with no percentage chart. AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
