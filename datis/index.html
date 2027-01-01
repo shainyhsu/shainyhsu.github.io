@@ -1429,17 +1429,21 @@ function actualChart(kind, title, w) {
       h('span', { class: 'muted', text: ' · latest runway changes only (not accumulated)' })),
     latestLine,
     bizBox);
+  // Sean 2027-01-01 (RJCC screenshot): header n and the bars follow the
+  // selected Range/Hours filter, while Latest and Last 3 h/30 h ignore it —
+  // unlabelled, "n=0" beside a fresh Latest 01R read as 01R not counted yet.
+  // State both populations in the header and on the bars/empty note.
+  const n30 = runwayShares(a.events, kind, 30 * 3600e3, Date.now(), null).n;
   return h('figure', { class: 'chart actual', style: '--lab:6' },
-    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · all civil traffic · n=${ev.length} · ${cov}` })),
+    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · all civil traffic · n=${ev.length} in selected range/hours · n=${n30} in last 30 h · ${cov}` })),
     latestLine,
-    h('p', { class: 'note muted', text: `All civil traffic — ${sharesLine(null)}` }),
+    h('p', { class: 'note muted', text: `All civil traffic (ignores range/hours filter) — ${sharesLine(null)}` }),
+    h('p', { class: 'note muted', text: `Bars below: selected range/hours only (n=${ev.length}).` }),
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
       h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
-      : [h('p', { class: 'note muted', text: a.watchSince
-        ? `Sampling since ${zDate(a.watchSince)}; no aircraft sampled on final / initial climb in this range yet.`
-        : 'No aircraft sampled on final / initial climb in this range yet.' })]),
+      : [h('p', { class: 'note muted', text: `${a.watchSince ? `Sampling since ${zDate(a.watchSince)}; ` : ''}no aircraft sampled on final / initial climb in the selected range/hours yet — the bars follow that filter, while Latest and Last 3 h/30 h above ignore it, so a runway can already appear there before it enters these bars.` })]),
     bizBox);
 }
 // AirNav actual use (airnav.json): each sample is the previous-3-hours share at its
