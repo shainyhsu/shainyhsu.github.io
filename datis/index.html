@@ -504,6 +504,11 @@ const KW_RULES = [
   ['precip', /^(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
   ['vis', /^(BKN|OVC|VV)00[0-4]$/],
   ['precip', /^[+-]?(VC)?(SH|TS)$|^[+-]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP)+$/],
+  // pressure falling rapidly (Sean 2027-01-01 "P/FR= 要標紅色，氣壓急劇下降"):
+  // JP ATIS remark "RMK P/FR=" (RJTT/RJAA/RJCC history), US METAR remark PRESFR;
+  // red = precip family. Rising rapidly is teal clearance colour (Sean: 氣壓急劇上升標放行色)
+  ['precip', /^(P\/FR=?|PRESFR)$/],
+  ['clear', /^(P\/RR=?|PRESRR)$/],
 ];
 // operational-limitation phrases (Sean 2026-12-29: rain close, out cat ii operation);
 // longest match wins, judged on the joined upper-case token cores
@@ -590,6 +595,12 @@ const KW_PHRASES = [
   ['ops', /^(RUNWAY )?(GUARD )?LIGHTS (OUT|OUT OF SERVICE|UNSERVICEABLE)$/],
   ['precip', /^((LIGHT|MODERATE|HEAVY) )?(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
   ['precip', /^(LIGHT|MODERATE|HEAVY) SNOW$/],
+  // spelled-out pressure tendency (not seen in sampled history, defensive):
+  // falling rapidly red, rising rapidly teal clearance colour (Sean 2027-01-01)
+  ['precip', /^((PRES|PRESSURE|QNH) )?FALLING RAPIDLY$/],
+  ['precip', /^(PRES|PRESSURE|QNH) FALLING$/],
+  ['clear', /^((PRES|PRESSURE|QNH) )?RISING RAPIDLY$/],
+  ['clear', /^(PRES|PRESSURE|QNH) RISING$/],
 ];
 
 // AOAWS spelled-out ATIS (Sean 2026-12-29): numbers are words or spaced digits,
