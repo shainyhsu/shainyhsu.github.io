@@ -158,3 +158,4 @@
 - [Dead End 56｜換底圖找更多路面標籤] 2026-12-25：OpenTopoMap（OSM＋SRTM 點陣圖磚，讀不出屬性）、Overture（道路來源 OpenStreetMap，缺路面照道路等級假設）、魯地圖都是同一份 OSM 路面標籤，換了不會變多。要更多就得匯入其他資料（先試林業保育署林道分布圖）或回饋到 OSM。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
 - [Dead End｜多日總覽山影用 z13 DEM] 2027-01-01 V156：OsmHackTW terrain-rgb 在 z13（約 17 m 像素）由 20 m DTM 重採樣，重複行列，山影出現水平與垂直亮條紋；改用 z≤12、以一個 DEM 像素為基線算坡度就消失。〔已實測：出圖比對〕
+- [Dead End｜本機測魯地圖用 python http.server] 2027-01-02 V161：SimpleHTTPRequestHandler 不支援 Range，pmtiles 讀不到，魯地圖不出現、誤以為路線不在範圍；測試要用支援 Range 的伺服器（work151/rng.py）。〔已實測〕
