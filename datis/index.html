@@ -292,6 +292,7 @@ const GURU_URL = `${GH}/contents/guru.json?ref=data`;
 const WX_URL = `${GH}/contents/wx.json?ref=data`;
 const RUNWAY_URL = `${GH}/contents/runway.json?ref=data`;
 const AIRNAV_URL = `${GH}/contents/airnav.json?ref=data`;
+const SNOWTAM_URL = `${GH}/contents/snowtam.json?ref=data`;
 const ghGet = (url) => fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
 const ghWhy = (s) => (s === 401 ? 'token invalid or expired' : s === 404 ? 'not found (the token has no access to datis, or the collector has not run yet)' : `GitHub answered ${s}`);
 function loadToken() { try { return localStorage.getItem('datis.token') || ''; } catch { return ''; } }
@@ -300,6 +301,7 @@ let token = loadToken();
 let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
 let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
 let runwayData = null; // runway.json { checked, src, airports: { ICAO: { from, last, events: [{t,kind,rwy,cat}] } } }
+let snowtamData = null; // snowtam.json { checked, src:'windy-browser', airports: { ICAO: {issued,validFrom,validTo,serial,raw,runways:[{rwy,rcc,coverage,depth,contaminant}]} } }
 let airnavData = null; // airnav.json { checked, src, airports: { ICAO: [{ t, land: {rwy:pct}, dep: {rwy:pct} }] } }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
@@ -337,6 +339,7 @@ function saveCache() {
     wx: wx && !wx.error ? { ...wx, airports: filterAirports(wx.airports) } : null,
     runway: runwayData && !runwayData.error ? { ...runwayData, airports: filterAirports(runwayData.airports) } : null,
     airnav: airnavData && !airnavData.error ? { ...airnavData, airports: filterAirports(airnavData.airports) } : null,
+    snowtam: snowtamData && !snowtamData.error ? { ...snowtamData, airports: filterAirports(snowtamData.airports) } : null,
     metno: metno && !metno.error ? { checked: metno.checked, airports: filterAirports(metno.airports) } : null };
   if (writeStore(CACHE_KEY, v)) cacheAt = v.at;
   else { try { localStorage.removeItem(HIST_KEY); } catch {} writeStore(CACHE_KEY, v); } // quota: history goes first
@@ -351,6 +354,7 @@ function hydrateCache() {
   if (v.wx && !wx) wx = v.wx;
   if (v.runway && !runwayData) runwayData = v.runway;
   if (v.airnav && !airnavData) airnavData = v.airnav;
+  if (v.snowtam && !snowtamData) snowtamData = v.snowtam;
   if (v.metno && !metno) metno = { checked: v.metno.checked, airports: v.metno.airports || {},
     asked: new Set(Object.keys(v.metno.airports || {})), pending: new Set(), offline: true };
 }
@@ -432,6 +436,22 @@ async function loadAirnav() {
     else if (!airnavData || airnavData.error) airnavData = { error: ghWhy(res.status) };
   } catch (e) {
     if (!airnavData || airnavData.error) airnavData = { error: `cannot reach GitHub: ${e.message || e}` };
+  }
+}
+
+// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」「只要最近2小時內的」):
+// a scheduled agent browser-reads Windy's airport NOTAM tab hourly for the sampled
+// airports and writes snowtam.json on the data branch (collector/snowtam-merge.py);
+// only SNOWTAMs issued within the last 2 hours are kept/shown, ATIS/METAR extraction
+// below stays as fallback when no fresh entry exists
+async function loadSnowtam() {
+  if (!token) { snowtamData = null; return; }
+  try {
+    const res = await ghGet(SNOWTAM_URL);
+    if (res.ok) { snowtamData = await res.json(); saveCache(); }
+    else if (!snowtamData || snowtamData.error) snowtamData = { error: ghWhy(res.status) };
+  } catch (e) {
+    if (!snowtamData || snowtamData.error) snowtamData = { error: `cannot reach GitHub: ${e.message || e}` };
   }
 }
 
@@ -779,7 +799,27 @@ function snowtamInfo(texts) {
   }
   return found ? { lines: [...new Set(lines)], severe } : null;
 }
+const SNOWTAM_MAX_AGE_MS = 2 * 3600 * 1000; // Sean 2027-01-01: only the last 2 hours
+function snowtamFresh(entry, now = Date.now()) {
+  const t = Date.parse(entry?.issued || '');
+  return Number.isFinite(t) && now - t >= -5 * 60 * 1000 && now - t <= SNOWTAM_MAX_AGE_MS;
+}
 function snowtamBlock(icao, e) {
+  const entry = snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null;
+  if (snowtamFresh(entry)) {
+    const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
+    const severe = rccNums.some((c) => c <= 2);
+    const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
+      (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '')];
+    for (const r of entry.runways || [])
+      lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
+        (r.coverage ? ` · coverage ${r.coverage}%` : '') +
+        (r.depth ? ` · depth ${r.depth}` : '') +
+        (r.contaminant ? ` · ${r.contaminant}` : ''));
+    return [h('div', { class: 'snowtam' + (severe ? ' severe' : '') },
+      h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' }),
+      ...lines.map((l) => h('span', {}, ...highlight(l))))];
+  }
   const texts = [];
   for (const a of e?.latest || []) texts.push(a.text);
   const copy = guru?.airports?.[icao]?.atis;
@@ -1146,7 +1186,7 @@ async function loadBoardOnce() {
   renderBoard();
   const t0 = Date.now();
   if (metno) metno = { ...metno, asked: new Set(), pending: new Set() }; // re-read, keep cached copy as fallback
-  const wxRead = Promise.all([loadWx(), loadMetNo([...fav])]).then(() => { renderBoard(); renderHistWx(); });
+  const wxRead = Promise.all([loadWx(), loadSnowtam(), loadMetNo([...fav])]).then(() => { renderBoard(); renderHistWx(); });
   await pool([...fav], 3, queryLatest);
   await wxRead;
   const lacking = [...board.keys()].filter((i) => ['none', 'error'].includes(board.get(i)?.status) || staleLive(board.get(i)));
@@ -1688,7 +1728,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh });
 
 importFavFromHash();
 hydrateCache();
