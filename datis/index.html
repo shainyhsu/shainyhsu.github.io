@@ -1365,9 +1365,12 @@ function actualChart(kind, title, w) {
     : `No ${kind === 'arr' ? 'landing' : 'departure'} sample yet.` });
   const bizEv = (a.events || []).filter((e) => e.kind === kind && e.cat === 'biz');
   const bizChain = runwayChain(a.events, kind, 1, 'biz');
+  const bizGround = (a.events || []).filter((e) => e.kind === 'ground' && e.cat === 'biz')
+    .sort((x, y) => Date.parse(y.t) - Date.parse(x.t))[0];
+  const groundNote = bizGround ? ` · on ground ${bizGround.t.slice(0, 10)} ${zTime(bizGround.t)} (${ago(bizGround.t)})` : '';
   const bizLine = h('p', { class: 'note muted', text: bizChain.length
-    ? `Biz jets: latest ${fmt(bizChain[0])} · n=${bizEv.length} sampled`
-    : 'Biz jets: n=0 sampled yet.' });
+    ? `Biz jets: latest ${fmt(bizChain[0])} · n=${bizEv.length} sampled${groundNote}`
+    : `Biz jets: n=0 sampled yet.${groundNote}` });
   return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
     latestLine,
