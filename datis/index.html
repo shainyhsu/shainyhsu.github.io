@@ -437,7 +437,7 @@ async function loadRunway() {
 }
 
 // AirNav actual use (Sean 2026-12-31 「Airnav 資料要常駐統計」): a scheduled agent
-// browser-reads each sampled airport's AirNav page every 3 h (Runways in Use
+// browser-reads each sampled airport's AirNav page every hour (Runways in Use
 // Landing/Takeoff %, previous 3 hours) and appends to airnav.json on the data
 // branch; the page only reads it, next to the ADS-B sample, never mixed with it
 async function loadAirnav() {
@@ -1609,13 +1609,53 @@ function airnavShares(samples, kind, r, w) {
   }
   return { n, from, to, rows: [...sums].map(([k, v]) => ({ k, pct: denom ? v / denom : 0 })).sort((x, y) => y.pct - x.pct) };
 }
+
+// Sean 2027-01-01 「直接監看 airnav」: low ADS-B coverage airports (ZBAA/ZBAD,
+// China low-altitude floor ~7,400 ft in community feeds) promote AirNav
+// Runways in Use to the primary display. Low = fewer than 10 ADS-B events
+// (arr+dep) in the last 30 h. Pure, for tests.
+function lowCoverage(events, now = Date.now()) {
+  const n = (events || []).filter((e) => (e.kind === 'arr' || e.kind === 'dep')
+    && now - Date.parse(e.t) < 30 * 3600e3 && Date.parse(e.t) <= now).length;
+  return n < 10;
+}
+function airnavLatest(samples, kind) {
+  const key = kind === 'arr' ? 'land' : 'dep';
+  const rows = (samples || []).filter((x) => x && x[key] && Object.keys(x[key]).length && Number.isFinite(Date.parse(x.t)))
+    .sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  if (!rows.length) return null;
+  const x = rows[0];
+  const pcts = Object.entries(x[key]).filter(([, v]) => Number.isFinite(v) && v > 0);
+  const sum = pcts.reduce((acc, [, v]) => acc + v, 0);
+  if (!sum) return null;
+  return { t: x.t, rows: pcts.map(([k, v]) => ({ k, pct: v / sum })).sort((a, b) => b.pct - a.pct) };
+}
+function airnavPrimary(kind, title) {
+  const samples = airnavData?.airports?.[hMeta.icao];
+  const latest = airnavLatest(samples, kind);
+  const head = h('figcaption', {}, h('strong', { text: title }),
+    h('span', { class: 'muted', text: ' · AirNav primary (ADS-B coverage insufficient here)' }));
+  if (!latest) return h('figure', { class: 'chart airnav' }, head,
+    h('p', { class: 'note muted', text: airnavData?.error
+      ? `No AirNav samples yet (${airnavData.error}).`
+      : `No AirNav samples for ${hMeta.icao} yet; read hourly for the resident and queried airports.` }));
+  return h('figure', { class: 'chart airnav', style: '--lab:6' }, head,
+    h('p', { class: 'note' }, h('span', { class: latestStale(latest.t) ? 'latest-stale' : 'latest-neon',
+      text: `AirNav ${kind === 'arr' ? 'landing' : 'departure'}: ${latest.rows.map((r) => `RWY ${r.k} ${Math.round(r.pct * 100)}%`).join(' · ')} · calculated ${latest.t.slice(0, 10)} ${zTime(latest.t)} (${ago(latest.t)})` }),
+      latestStale(latest.t) ? h('span', { class: 'stale-tag', text: ' stale' }) : ''),
+    h('p', { class: 'note muted', text: 'Runways in Use, previous 3 hours, read from AirNav Radar hourly. ADS-B sample below is sparse at this airport, so AirNav is shown first.' }),
+    ...latest.rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%` },
+      h('span', { class: 'bar-label', text: r.k }),
+      h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
+      h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
+}
 function airnavChart(kind, title, w) {
   const samples = airnavData?.airports?.[hMeta.icao];
   const head = (extra) => h('figcaption', {}, h('strong', { text: title }), extra ? h('span', { class: 'muted', text: extra }) : null);
   if (!samples?.length) return h('figure', { class: 'chart airnav' }, head(),
     h('p', { class: 'note muted', text: airnavData?.error
       ? `No AirNav samples yet (${airnavData.error}).`
-      : `No AirNav samples for ${hMeta.icao} yet; sampled every 3 h for the resident and queried airports.` }));
+      : `No AirNav samples for ${hMeta.icao} yet; read hourly for the resident and queried airports.` }));
   const s = airnavShares(samples, kind, hMeta.r, w);
   if (!s.n) return h('figure', { class: 'chart airnav' }, head(),
     h('p', { class: 'note muted', text: `AirNav sampled ${samples.length} time(s) for ${hMeta.icao}, none inside this range and hours.` }));
@@ -1648,10 +1688,14 @@ function renderUsage(w) {
       return h('details', { class: 'secondary-stats' },
         h('summary', { class: 'note muted', text: 'AirNav statistics (secondary)' }), an);
     };
-    if (i === 0) { const a = actualChart('arr', 'Actual landing runways (ADS-B)', w); if (a) withActual.push(a);
-      withActual.push(secondary('arr')); }
-    if (i === 2) { const a = actualChart('dep', 'Actual departure runways (ADS-B)', w); if (a) withActual.push(a);
-      withActual.push(secondary('dep')); }
+    const place = (kind, adsbTitle, airnavTitle) => {
+      const low = lowCoverage(runwayData?.airports?.[hMeta.icao]?.events);
+      if (low) withActual.push(airnavPrimary(kind, airnavTitle));
+      const a = actualChart(kind, adsbTitle, w); if (a) withActual.push(a);
+      if (!low) withActual.push(secondary(kind));
+    };
+    if (i === 0) place('arr', 'Actual landing runways (ADS-B)', 'Actual landing runways (AirNav)');
+    if (i === 2) place('dep', 'Actual departure runways (ADS-B)', 'Actual departure runways (AirNav)');
   });
   charts.length = 0; charts.push(...withActual);
   const sampledList = runwayData?.watch?.sampled?.join(', ') || 'RCSS, RJCC, VHHH, RCMQ';
@@ -1660,8 +1704,8 @@ function renderUsage(w) {
     charts.push(h('p', { class: 'note muted', text: `${hMeta.icao} could not be added to ADS-B runway sampling: ${wNote.error}.` }));
   else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
     charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every 3 h, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the biz-jet chain as a secondary line for accumulating airports; a latest step older than 1 hour turns grey with an orange stale tag, and accumulating airports show last-3-hour shares beside last-30-hour shares. Airports with three or more runways, or irregular runway use, accumulate the sample for the latest 30 hours; others (including formerly irregular airports stable for 30 hours) keep only the latest three runway-change steps and the latest biz-jet activity, with no percentage chart. AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every hour, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the biz-jet chain as a secondary line for accumulating airports; a latest step older than 1 hour turns grey with an orange stale tag, and accumulating airports show last-3-hour shares beside last-30-hour shares. Airports with three or more runways, or irregular runway use, accumulate the sample for the latest 30 hours; others (including formerly irregular airports stable for 30 hours) keep only the latest three runway-change steps and the latest biz-jet activity, with no percentage chart. AirNav shares are kept collapsed below each chart, except at low ADS-B coverage airports (fewer than 10 ADS-B events in 30 h, e.g. ZBAA/ZBAD) where the latest AirNav Runways in Use is shown first as the primary display. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
@@ -1780,7 +1824,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh, scheduleHistory, histKey });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamFresh, scheduleHistory, histKey });
 
 importFavFromHash();
 hydrateCache();
