@@ -1327,6 +1327,21 @@ const USAGE = [
 // a 30-min snapshot sample, not every movement: n and the covered period are stated, no verdict is drawn
 // Sean 2027-01-01: main row is biz jets only (cat=biz from collector/runway.mjs);
 // all-traffic ADS-B and AirNav are demoted to a collapsed secondary block, data kept.
+// Sean 2027-01-01 later: range-filtered biz n is usually 0 and useless, so the
+// latest biz event of each kind is always shown (time + runway), range stats second.
+// Pure, for tests: newest cat=biz event of a kind, ignoring any range/hours filter.
+// Sean 2027-01-01: runway-change chain of three: latest, then repeatedly the
+// previous biz event of the same kind on a different runway than the step before.
+function bizRunwayChain(events, kind, steps = 3) {
+  const sorted = (events || []).filter((e) => e.kind === kind && e.cat === 'biz' && Number.isFinite(Date.parse(e.t)))
+    .sort((x, y) => Date.parse(y.t) - Date.parse(x.t));
+  const chain = [];
+  for (const e of sorted) {
+    if (!chain.length || e.rwy !== chain[chain.length - 1].rwy) chain.push(e);
+    if (chain.length >= steps) break;
+  }
+  return chain;
+}
 function actualChart(kind, title, w, bizOnly = false) {
   const a = runwayData?.airports?.[hMeta.icao];
   if (!a) {
@@ -1345,14 +1360,21 @@ function actualChart(kind, title, w, bizOnly = false) {
   for (const e of ev) counts.set(e.rwy, (counts.get(e.rwy) || 0) + 1);
   const rows = [...counts].map(([k, n]) => ({ k, n, pct: ev.length ? n / ev.length : 0 })).sort((x, y) => y.n - x.n);
   const cov = `sampled every 30 min · covered ${zDate(a.from)} – ${zDate(a.last)}`;
+  const chain = bizOnly ? bizRunwayChain(a.events, kind) : [];
+  const latestLine = bizOnly
+    ? h('p', { class: 'note', text: chain.length
+      ? `Latest biz jet ${kind === 'arr' ? 'landing' : 'departure'}: ${chain.map((e) => `RWY ${e.rwy} · ${e.t.slice(0, 10)} ${zTime(e.t)} (${ago(e.t)})`).join(' ← ')}${chain.length < 3 ? ` (only ${chain.length} runway change${chain.length > 1 ? 's' : ''} seen)` : ''}`
+      : 'No biz jet sample yet.' })
+    : null;
   return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length}${bizOnly && ev.length && ev.length < 10 ? ' (sparse sample)' : ''} · ${cov}` })),
+    latestLine,
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
       h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
       : [h('p', { class: 'note muted', text: bizOnly
-        ? `No biz jet sampled in this range yet (n=0; biz jets are sparse in 30-min snapshots, older events carry no type category). Sampling covered ${zDate(a.from)} – ${zDate(a.last)}.`
+        ? 'In selected range: n=0.'
         : a.watchSince
         ? `Sampling since ${zDate(a.watchSince)}; no aircraft sampled on final / initial climb in this range yet.`
         : 'No aircraft sampled on final / initial climb in this range yet.' })]));
@@ -1436,7 +1458,7 @@ function renderUsage(w) {
   else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
     charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every 3 h, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Biz-jet use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, filtered to business-jet types; a sparse sample, not every movement — judge by n. All-traffic ADS-B and AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Biz-jet use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, filtered to business-jet types; a sparse sample, not every movement — judge by n. The latest biz-jet landing and departure are always shown regardless of the selected range and hours. All-traffic ADS-B and AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
