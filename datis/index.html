@@ -1375,9 +1375,18 @@ function actualChart(kind, title, w) {
   const bizGround = (a.events || []).filter((e) => e.kind === 'ground' && e.cat === 'biz')
     .sort((x, y) => Date.parse(y.t) - Date.parse(x.t))[0];
   const groundNote = bizGround ? ` · on ground ${bizGround.t.slice(0, 10)} ${zTime(bizGround.t)} (${ago(bizGround.t)})` : '';
+  // Sean 2027-01-01 sampling policy: airports under 3 runways with regular
+  // runway use do not accumulate statistics; only the latest three
+  // runway-change steps and the latest biz-jet activity are kept and shown.
+  const accumulate = a.accumulate !== false;
   const bizLine = h('p', { class: 'note muted', text: bizChain.length
-    ? `Biz jets: latest ${fmt(bizChain[0])} · n=${bizEv.length} sampled${groundNote}`
-    : `Biz jets: n=0 sampled yet.${groundNote}` });
+    ? `Biz jets: latest ${fmt(bizChain[0])}${accumulate ? ` · n=${bizEv.length} sampled` : ''}${groundNote}`
+    : `Biz jets: ${accumulate ? 'n=0 sampled yet.' : 'no sample kept yet.'}${groundNote}` });
+  if (!accumulate) return h('figure', { class: 'chart actual', style: '--lab:6' },
+    h('figcaption', {}, h('strong', { text: title }),
+      h('span', { class: 'muted', text: ' · latest runway changes only (not accumulated)' })),
+    latestLine,
+    bizLine);
   return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
     latestLine,
@@ -1468,7 +1477,7 @@ function renderUsage(w) {
   else if (runwayData?.airports && !runwayData.airports[hMeta.icao] && !wNote?.sampling)
     charts.push(h('p', { class: 'note muted', text: `No ADS-B runway sampling for ${hMeta.icao} yet (sampled: ${sampledList}). Querying an airport adds it to sampling, at most 8 airports, for 7 days after its last query.` }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'AirNav use: Runways in Use percentages read from AirNav Radar every 3 h, each covering the previous 3 hours; shown time-weighted over the selected range and hours, separate from the ADS-B sample.' }));
-  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the latest biz-jet sample as a secondary line. AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
+  if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Actual use: ADS-B snapshots from adsb.lol (ODbL 1.0), one sample every 30 min of aircraft on final / initial climb, all civil traffic; a sparse sample, not every movement — judge by n. The latest landing and departure runway-change chain is always shown regardless of the selected range and hours, with the latest biz-jet sample as a secondary line. Airports with three or more runways, or irregular runway use, accumulate the full sample; others keep only the latest three runway-change steps and the latest biz-jet activity, with no percentage chart. AirNav shares are kept collapsed below each chart. Airframes carries no ADS-B positions, so it stays an ATIS source only and cannot show actual runway use.' }));
   if (charts.length) charts.push(h('p', { class: 'note muted', text: 'Time share: each ATIS counts from its first reception to the next one, at most 2 h each. An ATIS of the other kind counts where it states the item, unless one of this kind issued within 30 min also states it; hours when nobody requested D-ATIS are undercounted.' }));
   $('#usage').replaceChildren(...charts);
 }
@@ -1568,7 +1577,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried });
+globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain });
 
 importFavFromHash();
 hydrateCache();
