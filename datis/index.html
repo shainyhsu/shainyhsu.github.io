@@ -451,11 +451,12 @@ async function loadAirnav() {
   }
 }
 
-// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」「只要最近2小時內的」):
+// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」; 2027-01-02 改有效期內):
 // a scheduled agent browser-reads Windy's airport NOTAM tab hourly for the sampled
 // airports and writes snowtam.json on the data branch (collector/snowtam-merge.py);
-// only SNOWTAMs issued within the last 2 hours are kept/shown, ATIS/METAR extraction
-// below stays as fallback when no fresh entry exists
+// only SNOWTAMs still within their validity period are kept/shown (validTo in the
+// future, else issued + 8h), ATIS/METAR extraction below stays as fallback when no
+// valid entry exists
 async function loadSnowtam() {
   if (!token) { snowtamData = null; return; }
   try {
@@ -811,14 +812,16 @@ function snowtamInfo(texts) {
   }
   return found ? { lines: [...new Set(lines)], severe } : null;
 }
-const SNOWTAM_MAX_AGE_MS = 2 * 3600 * 1000; // Sean 2027-01-01: only the last 2 hours
-function snowtamFresh(entry, now = Date.now()) {
-  const t = Date.parse(entry?.issued || '');
-  return Number.isFinite(t) && now - t >= -5 * 60 * 1000 && now - t <= SNOWTAM_MAX_AGE_MS;
+const SNOWTAM_FALLBACK_MS = 8 * 3600 * 1000; // Sean 2027-01-02: validity decides, not issue age; no usable validTo -> issued + 8h
+function snowtamValid(entry, now = Date.now()) {
+  const issued = Date.parse(entry?.issued || '');
+  if (!Number.isFinite(issued) || issued > now + 5 * 60 * 1000) return false; // 5 min clock-skew allowance
+  const validTo = Date.parse(entry?.validTo || '');
+  return (Number.isFinite(validTo) ? validTo : issued + SNOWTAM_FALLBACK_MS) > now;
 }
 function snowtamBlock(icao, e) {
   const entry = snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null;
-  if (snowtamFresh(entry)) {
+  if (snowtamValid(entry)) {
     const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
     const severe = rccNums.some((c) => c <= 2);
     const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
@@ -1827,7 +1830,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamFresh, scheduleHistory, histKey });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamValid, scheduleHistory, histKey });
 
 importFavFromHash();
 hydrateCache();
