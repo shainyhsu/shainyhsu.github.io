@@ -1409,9 +1409,11 @@ function actualChart(kind, title, w) {
   // runway-change steps and the latest biz-jet activity are kept and shown.
   const accumulate = a.accumulate !== false;
   // Sean 2027-01-01: the biz-jet population gets its own bordered box so it
-  // is not read as part of the all-civil-traffic statistics below it; the
-  // Last 3 h / 30 h shares and bars are all civil traffic, labelled as such,
-  // and the box carries the biz jets' own 3 h / 30 h shares.
+  // is not read as part of the all-civil-traffic statistics; the Last 3 h /
+  // 30 h shares and bars are all civil traffic, labelled as such, and the
+  // box carries the biz jets' own 3 h / 30 h shares. Order (Sean same day):
+  // Latest chain, all-civil shares, bars, then the Biz jets box last — the
+  // box must not sit in the middle of the all-civil block.
   const sharesLine = (cat) => [3, 30].map((hrs) => {
     const sh = runwayShares(a.events, kind, hrs * 3600e3, Date.now(), cat);
     return `Last ${hrs} h: ${sh.n ? sh.rows.map((r) => `RWY ${r.k} ${Math.round(r.pct * 100)}%`).join(' · ') : 'no sample'} (n=${sh.n})`;
@@ -1430,7 +1432,6 @@ function actualChart(kind, title, w) {
   return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · all civil traffic · n=${ev.length} · ${cov}` })),
     latestLine,
-    bizBox,
     h('p', { class: 'note muted', text: `All civil traffic — ${sharesLine(null)}` }),
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
@@ -1438,7 +1439,8 @@ function actualChart(kind, title, w) {
       h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` })))
       : [h('p', { class: 'note muted', text: a.watchSince
         ? `Sampling since ${zDate(a.watchSince)}; no aircraft sampled on final / initial climb in this range yet.`
-        : 'No aircraft sampled on final / initial climb in this range yet.' })]));
+        : 'No aircraft sampled on final / initial climb in this range yet.' })]),
+    bizBox);
 }
 // AirNav actual use (airnav.json): each sample is the previous-3-hours share at its
 // calculated-at time t, so it is weighted by how much of [t-3h, t] falls inside the
