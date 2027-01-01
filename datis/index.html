@@ -1359,6 +1359,7 @@ async function loadHistory() {
       recs = mergeLive(recs, live.groups.filter((g) => Date.parse(g.rx) < r.end));
       if (live.cutoff) notes.push(st ? `nothing between ${zDate(new Date(since).toISOString())} and ${zDate(live.cutoff)} (airframes.io page cap)` : `only back to ${zDate(live.cutoff)}`);
     }
+    if (seq !== histSeq) return; // superseded while loading: do not overwrite the newer load's state
     hGroups = recs.sort((x, y) => y.rx.localeCompare(x.rx));
     markUntil(hGroups);
     hShown = 200;
@@ -1372,6 +1373,7 @@ async function loadHistory() {
       if (!writeStore(HIST_KEY, all)) { all[icao].groups = hGroups.slice(0, 100); writeStore(HIST_KEY, all); }
     }
   } catch (e) {
+    if (seq !== histSeq) return;
     const c = cacheable(icao) ? (readStore(HIST_KEY) || {})[icao] : null;
     if (c?.groups?.length) {
       hGroups = c.groups;
