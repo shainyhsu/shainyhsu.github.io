@@ -1473,9 +1473,10 @@ function markUntil(groups) {
 // Sean 2026-12-23: approach and departure types next to the runways, shown only when some ATIS states them
 const NOT_STATED = 'not stated';
 const NOT_PARSED = 'not parsed';
+// Sean 2027-01-01: Approach types above Landing runways, rest unchanged
 const USAGE = [
-  ['ARR', 'Landing runways', (r) => (r.arr || []).join('/') || NOT_PARSED],
   ['ARR', 'Approach types', (r) => (r.apch || []).join(', ') || NOT_STATED],
+  ['ARR', 'Landing runways', (r) => (r.arr || []).join('/') || NOT_PARSED],
   ['DEP', 'Departure runways', (r) => (r.dep || []).join('/') || NOT_PARSED],
   ['DEP', 'Departure types', (r) => (r.dpt || []).join(', ') || NOT_STATED],
 ];
@@ -1681,7 +1682,7 @@ function renderUsage(w) {
         h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
         h('span', { class: 'bar-val', text: `${Math.round(r.pct * 100)}%` }))));
   });
-  // actual ADS-B use directly under Landing runways (index 0) and Departure runways (index 2)
+  // actual ADS-B use directly under Landing runways (index 1) and Departure runways (index 2)
   const withActual = [];
   charts.forEach((c, i) => {
     if (c) withActual.push(c);
@@ -1696,7 +1697,7 @@ function renderUsage(w) {
       const a = actualChart(kind, adsbTitle, w); if (a) withActual.push(a);
       if (!low) withActual.push(secondary(kind));
     };
-    if (i === 0) place('arr', 'Actual landing runways (ADS-B)', 'Actual landing runways (AirNav)');
+    if (i === 1) place('arr', 'Actual landing runways (ADS-B)', 'Actual landing runways (AirNav)');
     if (i === 2) place('dep', 'Actual departure runways (ADS-B)', 'Actual departure runways (AirNav)');
   });
   charts.length = 0; charts.push(...withActual);
