@@ -155,6 +155,8 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .latest-neon { background: var(--neon-bg); color: var(--neon-ink); font-weight: 700; padding: 0 .35em; border-radius: 4px; }
 .latest-stale { background: #8a8a8a; color: #fff; font-weight: 700; padding: 0 .35em; border-radius: 4px; }
 .stale-tag { color: #e67e00; font-weight: 700; }
+.biz-box { grid-column: 1 / -1; border: 1px solid var(--metar, #0e7c5b); border-radius: 8px; padding: 6px 10px; display: grid; gap: 2px; }
+.biz-box-title { font-size: .8rem; font-weight: 700; }
 .hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .hlist li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
 .hrow > summary { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 6px 0; }
@@ -1359,8 +1361,8 @@ function runwayChain(events, kind, steps = 3, cat = null) {
 // orange tag), not fluorescent green. Pure, for tests.
 const latestStale = (t, now = Date.now()) => now - Date.parse(t) > 3600e3;
 // runway shares inside a trailing window, for the 3 h vs 30 h line. Pure.
-function runwayShares(events, kind, windowMs, now = Date.now()) {
-  const ev = (events || []).filter((e) => e.kind === kind && e.rwy
+function runwayShares(events, kind, windowMs, now = Date.now(), cat = null) {
+  const ev = (events || []).filter((e) => e.kind === kind && e.rwy && (!cat || e.cat === cat)
     && now - Date.parse(e.t) < windowMs && Date.parse(e.t) <= now);
   const counts = new Map();
   for (const e of ev) counts.set(e.rwy, (counts.get(e.rwy) || 0) + 1);
@@ -1406,22 +1408,30 @@ function actualChart(kind, title, w) {
   // runway use do not accumulate statistics; only the latest three
   // runway-change steps and the latest biz-jet activity are kept and shown.
   const accumulate = a.accumulate !== false;
-  const bizLine = h('p', { class: 'note muted', text: bizChainAll.length
-    ? `Biz jets: ${accumulate ? bizChainAll.map(fmt).join(' ← ') : `latest ${fmt(bizChainAll[0])}`}${accumulate ? ` · n=${bizEv.length} sampled` : ''}${groundNote}`
-    : `Biz jets: ${accumulate ? 'n=0 sampled yet.' : 'no sample kept yet.'}${groundNote}` });
+  // Sean 2027-01-01: the biz-jet population gets its own bordered box so it
+  // is not read as part of the all-civil-traffic statistics below it; the
+  // Last 3 h / 30 h shares and bars are all civil traffic, labelled as such,
+  // and the box carries the biz jets' own 3 h / 30 h shares.
+  const sharesLine = (cat) => [3, 30].map((hrs) => {
+    const sh = runwayShares(a.events, kind, hrs * 3600e3, Date.now(), cat);
+    return `Last ${hrs} h: ${sh.n ? sh.rows.map((r) => `RWY ${r.k} ${Math.round(r.pct * 100)}%`).join(' · ') : 'no sample'} (n=${sh.n})`;
+  }).join(' | ');
+  const bizBox = h('div', { class: 'biz-box' },
+    h('span', { class: 'biz-box-title', text: 'Biz jets' }),
+    h('p', { class: 'note muted', text: bizChainAll.length
+      ? `${accumulate ? bizChainAll.map(fmt).join(' ← ') : `latest ${fmt(bizChainAll[0])}`}${accumulate ? ` · n=${bizEv.length} sampled` : ''}${groundNote}`
+      : `${accumulate ? 'n=0 sampled yet.' : 'no sample kept yet.'}${groundNote}` }),
+    accumulate ? h('p', { class: 'note muted', text: sharesLine('biz') }) : '');
   if (!accumulate) return h('figure', { class: 'chart actual', style: '--lab:6' },
     h('figcaption', {}, h('strong', { text: title }),
       h('span', { class: 'muted', text: ' · latest runway changes only (not accumulated)' })),
     latestLine,
-    bizLine);
+    bizBox);
   return h('figure', { class: 'chart actual', style: '--lab:6' },
-    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · n=${ev.length} · ${cov}` })),
+    h('figcaption', {}, h('strong', { text: title }), h('span', { class: 'muted', text: ` · all civil traffic · n=${ev.length} · ${cov}` })),
     latestLine,
-    bizLine,
-    h('p', { class: 'note muted', text: [3, 30].map((hrs) => {
-      const sh = runwayShares(a.events, kind, hrs * 3600e3);
-      return `Last ${hrs} h: ${sh.n ? sh.rows.map((r) => `RWY ${r.k} ${Math.round(r.pct * 100)}%`).join(' · ') : 'no sample'} (n=${sh.n})`;
-    }).join(' | ') }),
+    bizBox,
+    h('p', { class: 'note muted', text: `All civil traffic — ${sharesLine(null)}` }),
     ...(rows.length ? rows.map((r) => h('div', { class: 'bar-row', title: `${r.k}: ${(r.pct * 100).toFixed(1)}%, n=${r.n}` },
       h('span', { class: 'bar-label', text: r.k }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.max(r.pct * 100, 0.5).toFixed(2)}%` })),
