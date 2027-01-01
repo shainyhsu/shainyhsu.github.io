@@ -271,6 +271,18 @@ function loadFav() {
 }
 function saveFav(v) { try { localStorage.setItem('datis.fav', JSON.stringify(v)); } catch { /* memory only */ } }
 let fav = loadFav();
+// One current airport across Live and History (Sean 2027-01-01: ZBAA selected
+// on Live, History still showed the old RJCC — hIcao was independent state and
+// show() only filled it when empty). Set by an explicit selection/query on
+// either view; switching views syncs the other view to it. In share mode the
+// locked favorites bound it, so sync never widens the shared selection, and
+// it is never set from cached data (offline selection invariant).
+let currentAirport = null;
+function setCurrentAirport(icao) {
+  if (!ICAO_RE.test(icao || '')) return;
+  if (shareMode() && !fav.includes(icao)) return;
+  currentAirport = icao;
+}
 function renderAirportChoices() {
   const box = $('#airportChoices');
   box.replaceChildren(...POTENTIAL_AIRPORTS.map((icao) => h('button', {
@@ -279,7 +291,8 @@ function renderAirportChoices() {
       fav = fav.includes(icao) ? fav.filter((x) => x !== icao)
         : POTENTIAL_AIRPORTS.filter((x) => x === icao || fav.includes(x));
       saveFav(fav);
-      if (!fav.includes(icao)) queried.delete(icao);
+      if (fav.includes(icao)) setCurrentAirport(icao);
+      else { queried.delete(icao); if (currentAirport === icao) currentAirport = fav[0] || null; }
       renderAirportChoices();
       board.clear();
       loadBoard();
@@ -1136,7 +1149,7 @@ function renderCard(icao) {
 }
 
 async function queryLatest(icao, register = false) {
-  if (register) { queried.add(icao); registerWatch(icao); }
+  if (register) { queried.add(icao); registerWatch(icao); setCurrentAirport(icao); }
   if (!board.get(icao)?.latest?.length) board.set(icao, { ...board.get(icao), status: 'loading' });
   renderCard(icao);
   // adhoc airports are not in the board's MET Norway read; fetch theirs too (Sean 2026-12-29, RJNT test)
@@ -1233,6 +1246,7 @@ function rangeText(r) {
 }
 
 function openHistory(icao) {
+  setCurrentAirport(icao);
   $('#hIcao').value = icao;
   show('history');
   loadHistory();
@@ -1303,6 +1317,7 @@ function mergeLive(stored, live) {
 async function loadHistory() {
   const icao = $('#hIcao').value.trim().toUpperCase();
   if (!ICAO_RE.test(icao)) { setStatus('#histStatus', 'Enter a 4-character ICAO code.', true); return; }
+  setCurrentAirport(icao);
   registerWatch(icao);
   const now = Date.now();
   const r = rangeOf($('#hRange').value, now);
@@ -1660,8 +1675,23 @@ function show(view) {
   for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-selected', String(b.dataset.view === view));
   $('#live').hidden = view !== 'live';
   $('#history').hidden = view !== 'history';
-  if (view === 'history' && !$('#hIcao').value) $('#hIcao').value = fav[0] || '';
-  if (view === 'history') { renderPresets(); renderHistWx(); }
+  if (view === 'history') {
+    // sync to the airport selected/queried on Live, and load it if the
+    // history on screen is for another airport (or none yet)
+    const target = currentAirport || $('#hIcao').value.trim().toUpperCase() || fav[0] || '';
+    if (target && $('#hIcao').value.trim().toUpperCase() !== target) $('#hIcao').value = target;
+    renderPresets(); renderHistWx();
+    if (currentAirport && hMeta?.icao !== currentAirport) loadHistory();
+  }
+  if (view === 'live' && currentAirport && !shareMode()) {
+    // sync back: an airport picked in History shows on the Live board.
+    // Explicit user selection only — cached airports never enter this way.
+    if (!fav.includes(currentAirport) && !queried.has(currentAirport)) {
+      queried.add(currentAirport);
+      if (!board.has(currentAirport)) queryLatest(currentAirport, true);
+    }
+    renderBoard();
+  }
 }
 
 const parseIcaos = (s) => [...new Set((s || '').toUpperCase().split(/[\s,;\uff0c\u3001]+/).filter((x) => ICAO_RE.test(x)))]; // also full-width comma and ideographic comma
@@ -1707,7 +1737,11 @@ $('#btnExpand').addEventListener('click', () => {
   renderBoard();
 });
 $('#btnSettings').addEventListener('click', () => openSettings());
-$('#filter').addEventListener('input', renderBoard);
+$('#filter').addEventListener('input', () => {
+  const f = $('#filter').value.trim().toUpperCase();
+  if (ICAO_RE.test(f) && (fav.includes(f) || queried.has(f))) setCurrentAirport(f);
+  renderBoard();
+});
 $('#filter').addEventListener('keydown', (ev) => {
   const f = $('#filter').value.trim().toUpperCase();
   if (ev.key === 'Enter' && ICAO_RE.test(f)) queryLatest(f, true);
@@ -1728,7 +1762,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh });
 
 importFavFromHash();
 hydrateCache();
