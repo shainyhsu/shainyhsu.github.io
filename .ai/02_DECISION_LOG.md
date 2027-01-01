@@ -157,3 +157,4 @@
 - [Dead End 55｜用 Python http.server 或不放行 CDN 的瀏覽器測 pmtiles 讀取] 2026-12-25 V149 測試：SimpleHTTPRequestHandler 不回 206，PMTiles 讀不到（連線被重設）；攔掉外部請求時 jsdelivr 的 pmtiles.js 也載不到。兩者都讓頁面顯示「魯地圖讀取失敗」，不是程式錯。測試伺服器要支援單一位元組範圍，pmtiles.js 用本機同一檔回應（SRI 相同）。
 - [Dead End 56｜換底圖找更多路面標籤] 2026-12-25：OpenTopoMap（OSM＋SRTM 點陣圖磚，讀不出屬性）、Overture（道路來源 OpenStreetMap，缺路面照道路等級假設）、魯地圖都是同一份 OSM 路面標籤，換了不會變多。要更多就得匯入其他資料（先試林業保育署林道分布圖）或回饋到 OSM。
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
+- [Dead End｜多日總覽山影用 z13 DEM] 2027-01-01 V156：OsmHackTW terrain-rgb 在 z13（約 17 m 像素）由 20 m DTM 重採樣，重複行列，山影出現水平與垂直亮條紋；改用 z≤12、以一個 DEM 像素為基線算坡度就消失。〔已實測：出圖比對〕
