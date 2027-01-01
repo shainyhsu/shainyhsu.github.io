@@ -216,7 +216,6 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
         <label class="wide">Hours (Z)<span class="hours"><select id="hFrom" aria-label="From hour, UTC"></select>–<select id="hTo" aria-label="To hour, UTC"></select></span></label>
       </div>
       <div id="hPresets" class="presets" hidden></div>
-      <div class="actions"><button type="button" id="hGo" class="btn primary">Load history</button></div>
       <input id="hSearch" type="search" placeholder="Search the text, e.g. CLSD, WS, LDA" autocomplete="off" spellcheck="false" aria-label="Search the text">
       <p id="histStatus" class="status" aria-live="polite"></p>
     </div>
@@ -1248,8 +1247,7 @@ function rangeText(r) {
 function openHistory(icao) {
   setCurrentAirport(icao);
   $('#hIcao').value = icao;
-  show('history');
-  loadHistory();
+  show('history'); // auto-loads via scheduleHistory
 }
 
 // airframes.io since `since` (ISO): page back (100 per page, keyset by id) to `since` or the page cap; cutoff = oldest reached if capped.
@@ -1314,6 +1312,24 @@ function mergeLive(stored, live) {
   return out;
 }
 
+// Sean 2027-01-01: History auto-loads — entering the view or changing any
+// filter reloads with the new conditions; no Load button. Debounced so
+// rapid filter changes coalesce into one request; a load already in flight
+// for the same airport+range is not duplicated.
+let histTimer = null;
+let histLoadingKey = '';
+let histSeq = 0;
+function histKey() { return `${$('#hIcao').value.trim().toUpperCase()}|${$('#hRange').value}`; }
+function scheduleHistory(delay = 400) {
+  clearTimeout(histTimer);
+  histTimer = setTimeout(() => {
+    histTimer = null;
+    const icao = $('#hIcao').value.trim().toUpperCase();
+    if (!ICAO_RE.test(icao)) { setStatus('#histStatus', 'Enter a 4-character ICAO code.', true); return; }
+    if (histLoadingKey === histKey()) return;
+    loadHistory();
+  }, delay);
+}
 async function loadHistory() {
   const icao = $('#hIcao').value.trim().toUpperCase();
   if (!ICAO_RE.test(icao)) { setStatus('#histStatus', 'Enter a 4-character ICAO code.', true); return; }
@@ -1322,7 +1338,8 @@ async function loadHistory() {
   const now = Date.now();
   const r = rangeOf($('#hRange').value, now);
   const notes = [];
-  $('#hGo').disabled = true;
+  histLoadingKey = histKey();
+  const seq = ++histSeq;
   setStatus('#histStatus', `Loading ${icao} · ${rangeText(r)}…`);
   try {
     let st = null;
@@ -1347,6 +1364,7 @@ async function loadHistory() {
     hShown = 200;
     hMeta = { icao, r, notes };
     await Promise.all([loadRunway(), loadAirnav()]);
+    if (seq !== histSeq) return; // superseded by a newer filter change
     renderHistory();
     if (cacheable(icao)) { // offline copy: newest 500 records, quota-safe
       const all = readStore(HIST_KEY) || {};
@@ -1363,7 +1381,7 @@ async function loadHistory() {
       renderHistory();
     } else setStatus('#histStatus', `${explain(e)} No cached history for ${icao} on this device.`, true);
   } finally {
-    $('#hGo').disabled = false;
+    if (histLoadingKey === `${icao}|${$('#hRange').value}`) histLoadingKey = '';
     renderHistWx();
   }
 }
@@ -1436,7 +1454,7 @@ function renderPresets() {
   const [from, to] = [Number($('#hFrom').value), Number($('#hTo').value)];
   $('#hPresets').replaceChildren(...[...list, ['All day', 0, 24, 'No hour filter']].map(([label, f, t, tip]) => h('button', {
     type: 'button', class: 'btn quiet', title: tip, 'aria-pressed': String(f === from && t === to),
-    onclick: () => { $('#hFrom').value = String(f); $('#hTo').value = String(t); renderPresets(); if (hMeta) renderHistory(); },
+    onclick: () => { $('#hFrom').value = String(f); $('#hTo').value = String(t); renderPresets(); scheduleHistory(0); },
   }, label)));
 }
 
@@ -1681,7 +1699,7 @@ function show(view) {
     const target = currentAirport || $('#hIcao').value.trim().toUpperCase() || fav[0] || '';
     if (target && $('#hIcao').value.trim().toUpperCase() !== target) $('#hIcao').value = target;
     renderPresets(); renderHistWx();
-    if (currentAirport && hMeta?.icao !== currentAirport) loadHistory();
+    scheduleHistory(0);
   }
   if (view === 'live' && currentAirport && !shareMode()) {
     // sync back: an airport picked in History shows on the Live board.
@@ -1746,14 +1764,14 @@ $('#filter').addEventListener('keydown', (ev) => {
   const f = $('#filter').value.trim().toUpperCase();
   if (ev.key === 'Enter' && ICAO_RE.test(f)) queryLatest(f, true);
 });
-$('#hGo').addEventListener('click', loadHistory);
 $('#hIcao').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory(); });
-$('#hType').addEventListener('change', renderHistory);
+$('#hRange').addEventListener('change', () => scheduleHistory());
+$('#hType').addEventListener('change', () => scheduleHistory());
 for (let i = 0; i < 24; i += 1) $('#hFrom').add(new Option(`${String(i).padStart(2, '0')}00`, String(i)));
 for (let i = 1; i <= 24; i += 1) $('#hTo').add(new Option(`${String(i).padStart(2, '0')}00`, String(i), i === 24, i === 24));
-$('#hFrom').addEventListener('change', renderHistory);
-$('#hTo').addEventListener('change', renderHistory);
-$('#hIcao').addEventListener('input', renderPresets);
+$('#hFrom').addEventListener('change', () => { renderPresets(); scheduleHistory(); });
+$('#hTo').addEventListener('change', () => { renderPresets(); scheduleHistory(); });
+$('#hIcao').addEventListener('input', () => { renderPresets(); if (ICAO_RE.test($('#hIcao').value.trim().toUpperCase())) scheduleHistory(600); });
 $('#hSearch').addEventListener('input', renderHistory);
 $('#hMore').addEventListener('click', () => { hShown += 200; renderHistory(); });
 document.addEventListener('visibilitychange', () => {
@@ -1762,7 +1780,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, boardList, queried, runwayChain, snowtamFresh, scheduleHistory, histKey });
 
 importFavFromHash();
 hydrateCache();
