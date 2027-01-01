@@ -491,7 +491,7 @@ async function loadMetNo(icaos) {
 // keyword chips, token by token so ICAO codes and ordinary words are never painted;
 // text stays textContent nodes, nothing from a report can inject markup
 const KW_RULES = [
-  ['ops', /^(CLSD|BIRDS|ICING|TURB|TURBULENCE|WIP|CRANE|LASER|DRONE|EMERGENCY|MAYDAY|FOD|MICROBURST|CB|TCU|FC|\+FC|DE-?ICING|ANTI-?ICING)$/],
+  ['ops', /^(CLSD|BIRDS|ICING|TURB|TURBULENCE|WIP|CRANE|LASER|DRONE|EMERGENCY|MAYDAY|LAHSO|FOD|MICROBURST|CB|TCU|FC|\+FC|DE-?ICING|ANTI-?ICING)$/],
   ['ops', /^(FEW|SCT|BKN|OVC)\d{3}(CB|TCU)$/],
   ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST|CONTAMINATED|FLOODED|MEDIUM-POOR|GOOD-POOR)$/],
   ['wind', /^(WS|LLWS|SQ|\d{3}\d{2,3}G\d{2,3}KT|VRB\d{2,3}G\d{2,3}KT)$/],
@@ -516,13 +516,41 @@ const KW_PHRASES = [
   // clearance / runway-in-use phrases (Sean 2026-12-30): teal, not a warning;
   // listed after the closure rule above so CLSD magenta always wins
   ['clear', /^(ARRIVALS?|DEPARTURES?)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
-  ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS| CAT (I|II|III))? (APCH|APPROACH)( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|LDA|L-D-A|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS|CIRCLING)( [A-Z]| RNP| GPS| CAT (I|II|III))? (APCH|APPROACH)( RWY| RUNWAY| RWY|RUNWAY)? ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(EXP|EXPECT) (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (AFTER|BEFORE|FROM) \d{4}Z?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? IN USE$/],
   ['clear', /^(LANDING|TAKEOFF|TAKE-OFF|DEPARTURE|ARRIVAL|LDG|DEP|ARR) (RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   // JP form "(APCH)ILS Y RWY34L" (Sean 2027-01-01): bracketed APCH prefix, letter variant, glued RWY
   ['clear', /^(\(?APCH\)? ?)?(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS|LDA)( [A-Z])? ?(RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)? (FOR )?(LANDING|TAKEOFF|TAKE-OFF|DEPARTURES?|ARRIVALS?)$/],
+  // simultaneous / parallel ops (Sean 2027-01-01 "SIMUL LDA APCHS TO RWY22/RWY23 ARE INPR";
+  // audit of data-branch history found the same family at RJTT/KLAX/CYVR: SIMUL PARL ILS
+  // APCHS TO RWY34L/R ARE INPR, SIMUL INST APCHS, SIMUL INSTR DEPARTURES IN PROG RWYS 24 AND 25,
+  // SIMUL VISUAL APCHS TO ALL RWYS ARE IN PROG, SIMUL PRLL RWY OPS IN USE)
+  ['none', /^(SIMUL|SIMULTANEOUS) .{0,60} (ARE|IS) NOT (INPR|IN PROG|IN PROGRESS|IN USE|IN EFFECT)$/],
+  ['clear', /^(SIMUL|SIMULTANEOUS)( PARL| PARALLEL| PRLL)?( INST| INSTR| INSTRUMENT)?( (LDA|ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS))?( RWYS?)?( APCHS?| APPROACH(ES)?| DEPARTURES?| DEPS?| ARRIVALS?| ARRS?| OPS| OPERATIONS)( TO)?( (ALL )?(RWYS?|RY) ?\d{1,2}[LCR]?(\/[LCR]|\/(RWYS?|RY)? ?\d{1,2}[LCR]?)?( AND \d{1,2}[LCR]?)?| ALL RWYS?)?( ARE| IS)?( INPR| IN PROG| IN PROGRESS| IN USE| IN EFFECT)?$/],
+  ['clear', /^(SIMUL|SIMULTANEOUS)( PARL| PARALLEL| PRLL)?( INST| INSTR| INSTRUMENT)?( (LDA|ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS))?( APCHS?| APPROACH(ES)?| DEPARTURES?| DEPS?| ARRIVALS?| ARRS?| OPS| OPERATIONS) (INPR|IN PROG|IN PROGRESS|IN USE|IN EFFECT)( (RWYS?|RY) ?\d{1,2}[LCR]?( AND \d{1,2}[LCR]?)?)?$/],
+  ['clear', /^(INDEPENDENT|SIMULTANEOUS|SIMUL)( PARL| PARALLEL| PRLL) (DEPARTURES?|ARRIVALS?|APPROACH(ES)?|APCHS?|DEPS?|ARRS?|OPS|OPERATIONS)( ARE| IS)? (INPR|IN PROG|IN PROGRESS|IN USE|IN EFFECT)$/],
+  // slash-paired approach declarations (Sean 2027-01-01 "LDA W RWY22/LDA W RWY23";
+  // RJTT "(APCH)ILS Z RWY34L/ILS Z RWY34R", "(APCH)ILS X RWY34L/HIGHWAY VSL RWY34R")
+  ['clear', /^(\(?APCH\)? ?)?(ILS|LDA|RNP|RNAV|VISUAL|VSL|VOR|NDB|LOC|GLS)( [A-Z])? ?(RWY|RUNWAY) ?\d{2}[LCR]?(\/(ILS|LDA|RNP|RNAV|VISUAL|VSL|VOR|NDB|LOC|GLS|HIGHWAY VSL|HIGHWAY VISUAL)( [A-Z])? ?(RWY|RUNWAY) ?\d{2}[LCR]?)?$/],
+  // expected approach without a runway in the same sentence (RCSS "EXP ILS APCH",
+  // "EXP L-D-A APCH", "EXPECT ILS APPROACH"; PHNL "EXP ILS, RNAV, OR VISUAL APCH")
+  ['clear', /^(EXP|EXPECT) ((RNAV|RNP) TRANSITION TO )?(ILS|I-L-S|LDA|L-D-A|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS|CIRCLING)( [A-Z]| RNP| GPS)? (APCH|APPROACH)$/],
+  ['clear', /^(EXP|EXPECT) (ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)(,? (ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS))*,? OR (ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS) (APCH|APPROACH)$/],
+  ['clear', /^(EXP|EXPECT) (RWY|RUNWAY) \d{1,2}( LEFT| RIGHT| CENTER| CENTRE)?( OR (RWY|RUNWAY) \d{1,2}( LEFT| RIGHT| CENTER| CENTRE)?)?$/],
+  // approach-type declaration without EXP (CYVR "APCH RNAV Z OR Y", "OR ILS OR VISL RWYS 08L AND 08R")
+  ['clear', /^APCH (ILS|LDA|RNP|RNAV|VISUAL|VISL|VOR|NDB|LOC|GLS)( [A-Z]( OR [A-Z])?)?$/],
+  ['clear', /^(OR )?(ILS|LDA|RNP|RNAV|VISUAL|VISL)( OR (ILS|LDA|RNP|RNAV|VISUAL|VISL))? RWYS? \d{2}[LCR]?( AND \d{2}[LCR]?)?$/],
+  // runway-use declarations in other word orders (PHNL "LNDG/DEPG RWYS 4/8",
+  // RCSS "RWY 10 ARR/DEP", RJCC "USING RWY 19R", CYVR "LDG AND DEP RWY 08R")
+  ['clear', /^(LNDG|LDG|DEPG|DEP|ARR|TKOF)(\/(LNDG|LDG|DEPG|DEP|ARR|TKOF))? RWYS? ?\d{1,2}[LCR]?(\/\d{1,2}[LCR]?|\/[LCR])?$/],
+  ['clear', /^(RWY|RUNWAY) ?\d{2}[LCR]? (ARR|DEP|LDG|TKOF)(\/(ARR|DEP|LDG|TKOF))?$/],
+  ['clear', /^(USING|USE) (RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(LDG|LNDG|ARR) AND (DEP|DEPG|TKOF) (RWY|RUNWAY) ?\d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
+  ['clear', /^(LDG|LNDG) (RWY|RUNWAY) ?\d{2}[LCR]? (PRI|PRIMARY) AND \d{2}[LCR]? (SRY|SECONDARY)$/],
+  ['clear', /^(ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z])? (APCH|APPROACH) (IN USE|INPR|IN PROG|IN PROGRESS)( (RWY|RUNWAY) ?\d{2}[LCR]?)?$/],
+  ['ops', /^(ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z])? ?(RWY|RUNWAY) ?\d{2}[LCR]? (NOT AVBL|NOT AVAILABLE|U\/S|OTS|UNAVAILABLE)$/],
   // approach available on request / parallel ops in progress: positive ops info, teal
   ['clear', /^(ILS|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z]| RNP| GPS)? (APCH|APPROACH) (IS )?(AVBL|AVAILABLE)( ON (REQ|REQUEST))?( RWY| RUNWAY)? \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?$/],
   ['clear', /^(INDEPENDENT|SIMULTANEOUS) PARALLEL (DEPARTURES?|ARRIVALS?|APPROACH(ES)?|APCHS?|DEPS?|ARRS?|OPS|OPERATIONS) IN PROGRESS$/],
@@ -531,6 +559,24 @@ const KW_PHRASES = [
   ['wind', /^SIG (WS|LLWS|WIND SHEAR)( (FCST|FORECAST|REPORTED|EXP|EXPECTED))?( (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?)?$/],
   ['ops', /^CAUTION( POSSIBLE)? (GP|LOC|ILS|GLIDE ?PATH|LOCALIZER) FLUCTUATION( (RWY|RUNWAY) \d{2}[LCR]?(\/[LCR]|\/\d{2}[LCR]?)?)?$/],
   ['ops', /^BIRD (ACTIVITY|STRIKE|HAZARD|SCARING)$/],
+  // audit 2027-01-01, high-frequency misses in data-branch history:
+  // navaid/equipment OTS with runway or azimuth qualifiers (KLAX "ILS RY 25R OTS",
+  // PHNL "TACAN AZM OTS", "ADSB OTS", "OM OTS", "RWY 8R DEP END BARRIER OTS")
+  ['ops', /^(ILS|GP|LOC|DME|PAPI|ALS|RCLL|TDZL|CLL|REDL|RENL|VOR|NDB|TACAN|RADAR|RVR|ATIS|D-ATIS|ADSB|ADS-B|OM|MM|IM|BARRIER)( (RY|RWY|RUNWAY) ?\d{1,2}[LCR]?)?( AZM| DME)? (U\/S|OTS|NOT AVAILABLE|NOT AVBL|INOPERATIVE|OUT OF SERVICE|UNAVAILABLE|CLSD|CLOSED)$/],
+  ['ops', /^(RWY|RUNWAY) ?\d{1,2}[LCR]? (DEP END |ARR END )?BARRIER (OTS|U\/S|OUT OF SERVICE|UNSERVICEABLE)$/],
+  ['ops', /^(ILS|LDA|RNP|RNAV|VISUAL|VOR|NDB|LOC|GLS)( [A-Z])? (APCH|APPROACH)( RWY| RUNWAY)? ?\d{2}[LCR]? (NOT AVBL|NOT AVAILABLE|U\/S|OTS|UNAVAILABLE)$/],
+  // bird variants (CYVR "XTNSV BIRD ACT", PHNL "INCR BIRD STRIKE HAZ", cranes)
+  ['ops', /^((XTNSV|EXTENSIVE|INCR|INCREASED|NUMEROUS) )?BIRD (ACT|ACTIVITY|STRIKE|HAZARD|HAZ|SCARING)( HAZ| HAZARD)?$/],
+  ['ops', /^(NUMEROUS |MULTIPLE )?CRANES?$/],
+  // caution / incursion / hazard-weather chunks (KLAX long sentences: mark the
+  // operative chunk, the rest of the sentence stays plain)
+  ['ops', /^(USE )?CAUTION$/],
+  ['ops', /^((MULTIPLE|REPEATED) )?RUNWAY INCURSIONS?$/],
+  ['ops', /^(HAZD|HAZARDOUS) WX( INFO)?$/],
+  ['ops', /^LAHSO( IN EFFECT| IN USE)?$/],
+  ['wind', /^WIND SHEAR (ADZYS|ADVISORIES|ADVISORY)( IN (EFCT|EFFECT))?$/],
+  // taxiway-list closure (RJCC "TWY A1,A3 THRU A9S,A11,B3 THRU B9S ,B10S, B11 CLSD")
+  ['ops', /^TWY [A-Z0-9,]+( THRU [A-Z0-9,]+)?( [A-Z0-9,]+( THRU [A-Z0-9,]+)?)* (CLSD|CLOSED)$/],
   ['ops', /^(LIGHT|LT|MOD|SEV|SVR) (TURB|TURBULENCE|ICING)$/],
   ['ops', /^(MEN AND EQUIPMENT|DISABLED AIRCRAFT|FUEL DUMPING|SNOW REMOVAL|SNOW CLEARING|VOLCANIC ASH)$/],
   ['rwy', /^BRAKING ACTION (POOR|MEDIUM-POOR|MEDIUM POOR|GOOD-POOR)$/],
@@ -626,22 +672,23 @@ function highlight(text, on = true) {
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i], c = core(p);
     if (!c) { out.push(...numNodes(p)); continue; }
-    // phrases first, longest (up to 8 tokens) wins; RCC/RCR groups judged as a whole
+    // phrases first, longest (up to 10 tokens) wins; RCC/RCR groups judged as a whole
     let cls = '', span = 1;
     const cores = [c], idx = [i];
-    for (let k = i + 2; k < parts.length && cores.length < 8; k += 2) {
+    for (let k = i + 2; k < parts.length && cores.length < 10; k += 2) {
       if (!/^\s+$/.test(parts[k - 1])) break;
       cores.push(core(parts[k])); idx.push(k);
     }
     const spelled = spelledMatch(cores);
     if (spelled) { cls = spelled.cls; span = idx[spelled.n - 1] - i + 1; if (!cls) { out.push(...numNodes(parts.slice(i, i + span).join(''))); i += span - 1; continue; } }
-    for (let n = Math.min(cores.length, 8); n >= 2 && !cls; n--) {
+    for (let n = Math.min(cores.length, 10); n >= 2 && !cls; n--) {
       const joined = cores.slice(0, n).join(' ');
       if ((cores[0] === 'RCC' || cores[0] === 'RCR') && n === 2 && /^\d\/\d\/\d$/.test(cores[1])) {
         cls = cores[1].split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = idx[1] - i + 1; break;
       }
       for (const [pc, re] of KW_PHRASES) if (re.test(joined)) { cls = pc; span = idx[n - 1] - i + 1; break; }
     }
+    if (cls === 'none') { out.push(...numNodes(parts.slice(i, i + span).join(''))); i += span - 1; continue; }
     if (!cls) cls = kwClass(c);
     if (cls) { out.push(h('span', { class: `kw kw-${cls}` }, ...numNodes(parts.slice(i, i + span).join('')))); i += span - 1; }
     else out.push(...numNodes(p));
