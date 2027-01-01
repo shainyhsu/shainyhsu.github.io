@@ -31,6 +31,7 @@
   --warn-ink: #8a4b00; --warn-bg: #fff1dc; --old-ink: #5f646a; --old-bg: #e9ebee;
   --metar: #0e7c5b; --metar-soft: #e2f2ec; --taf: #7b4bb7; --taf-soft: #efe7fa;
   --airnav: #c2570a; /* AirNav actual use, orange vs ATIS blue and ADS-B green */
+  --neon-bg: #39ff14; --neon-ink: #062b00; /* fluorescent green, latest runway event (Sean 2027-01-01) */
   --kw-precip-bg: #fde3e3; --kw-precip-ink: #b42318; --kw-rwy-bg: #fde8d7; --kw-rwy-ink: #9a4a00;
   --kw-wind-bg: #fff3c4; --kw-wind-ink: #7a5c00; --kw-vis-bg: #e0e7ff; --kw-vis-ink: #3730a3;
   --kw-ops-bg: #fbe4f0; --kw-ops-ink: #a4136b;
@@ -151,6 +152,7 @@ pre { margin: 6px 0 0; padding: 10px 12px; background: var(--bg); border-radius:
 .chart.airnav .bar-fill { background: var(--airnav, #c2570a); } /* AirNav actual use, orange */
 .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; white-space: nowrap; }
 .note { margin: 0; font-size: .8rem; grid-column: 1 / -1; }
+.latest-neon { background: var(--neon-bg); color: var(--neon-ink); font-weight: 700; padding: 0 .35em; border-radius: 4px; }
 .hlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .hlist li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
 .hrow > summary { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 6px 0; }
@@ -1360,9 +1362,14 @@ function actualChart(kind, title, w) {
   const cov = `sampled every 30 min · covered ${zDate(a.from)} – ${zDate(a.last)}`;
   const chain = runwayChain(a.events, kind);
   const fmt = (e) => `RWY ${e.rwy} · ${e.t.slice(0, 10)} ${zTime(e.t)} (${ago(e.t)})`;
-  const latestLine = h('p', { class: 'note', text: chain.length
-    ? `Latest ${kind === 'arr' ? 'landing' : 'departure'}: ${chain.map(fmt).join(' ← ')}${chain.length < 3 ? ` (only ${chain.length} runway change${chain.length > 1 ? 's' : ''} seen)` : ''}`
-    : `No ${kind === 'arr' ? 'landing' : 'departure'} sample yet.` });
+  // Sean 2027-01-01: the newest event of the chain in fluorescent green,
+  // the previous different-runway steps stay in the normal colour.
+  const latestLine = chain.length
+    ? h('p', { class: 'note' },
+      h('span', { class: 'latest-neon', text: `Latest ${kind === 'arr' ? 'landing' : 'departure'}: ${fmt(chain[0])}` }),
+      chain.length > 1 ? ` ← ${chain.slice(1).map(fmt).join(' ← ')}` : '',
+      chain.length < 3 ? ` (only ${chain.length} runway change${chain.length > 1 ? 's' : ''} seen)` : '')
+    : h('p', { class: 'note', text: `No ${kind === 'arr' ? 'landing' : 'departure'} sample yet.` });
   const bizEv = (a.events || []).filter((e) => e.kind === kind && e.cat === 'biz');
   const bizChain = runwayChain(a.events, kind, 1, 'biz');
   const bizGround = (a.events || []).filter((e) => e.kind === 'ground' && e.cat === 'biz')
