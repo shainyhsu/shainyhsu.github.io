@@ -113,6 +113,10 @@ details > summary::-webkit-details-marker { display: none; }
 .kw-vis { background: var(--kw-vis-bg); color: var(--kw-vis-ink); }
 .kw-ops { background: var(--kw-ops-bg); color: var(--kw-ops-ink); }
 .kw-clear { background: var(--kw-clear-bg); color: var(--kw-clear-ink); }
+.snowtam { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--kw-rwy-ink); border-right: 4px solid var(--kw-rwy-ink); border-radius: 8px; display: grid; gap: 2px; }
+.snowtam.severe { border-left-color: var(--kw-precip-ink); border-right-color: var(--kw-precip-ink); }
+.snowtam .snowtam-title { font-weight: 700; color: var(--kw-rwy-ink); }
+.snowtam.severe .snowtam-title { color: var(--kw-precip-ink); }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -497,6 +501,7 @@ async function loadMetNo(icaos) {
 // keyword chips, token by token so ICAO codes and ordinary words are never painted;
 // text stays textContent nodes, nothing from a report can inject markup
 const KW_RULES = [
+  ['ops', /^(SNOWTAM|ASHTAM)$/],
   ['ops', /^(CLSD|BIRDS|ICING|TURB|TURBULENCE|WIP|CRANE|LASER|DRONE|EMERGENCY|MAYDAY|LAHSO|FOD|MICROBURST|CB|TCU|FC|\+FC|DE-?ICING|ANTI-?ICING)$/],
   ['ops', /^(FEW|SCT|BKN|OVC)\d{3}(CB|TCU)$/],
   ['rwy', /^(WET|SLUSH|ICE|SNOW|FROST|CONTAMINATED|FLOODED|MEDIUM-POOR|GOOD-POOR)$/],
@@ -730,6 +735,64 @@ function wxBlock(icao, open) {
     ...a.metar.map(wxPre('metar')), ...a.taf.map(wxPre('taf')),
     h('p', { class: 'by muted', text: mn ? `MET Norway, read at ${zTime(metno.checked)}${metno.offline ? ' · Offline' : ''}`
       : `OGIMET, read at ${zTime(wx.checked)}` }))];
+}
+
+// ---- SNOWTAM / runway condition (Sean 2027-01-01 「機場若有報snowtam, 也列出來」) ----
+// No free no-key SNOWTAM feed exists (ibonav AIS PIB API 401 without role, FAA NOTAM
+// API needs a key, EAD is membership; AOAWS stays RCSS/RCMQ-only by credential policy),
+// so extract what the airport already reports in the ATIS/METAR on the card: SNOWTAM
+// mention/serial, RWY COND / RWYCC / RCC / RCR codes, contaminant lines, METAR runway
+// state groups (R##/......) and braking action. Zero extra requests or quota.
+function snowtamInfo(texts) {
+  const lines = [];
+  let severe = false, found = false;
+  for (const raw of texts) {
+    const text = String(raw || '').toUpperCase();
+    if (!text) continue;
+    const serial = /\bSNOWTAM\s*(?:NO\.?|NR\.?|#)?\s*([A-Z]?\d{3,4}(?:\/\d{2})?)?/.exec(text);
+    if (serial) { found = true; lines.push(`SNOWTAM${serial[1] ? ' ' + serial[1] : ''} reported`); }
+    for (const m of text.matchAll(/\b(?:RWYCC|RCC|RCR)\s*:?\s*(\d)\/(\d)\/(\d)/g)) {
+      const codes = [m[1], m[2], m[3]].map(Number);
+      if (codes.every((c) => c >= 6)) continue; // dry, nothing to list
+      found = true;
+      if (codes.some((c) => c <= 2)) severe = true;
+      lines.push(`RWYCC ${codes.join('/')}`);
+    }
+    const cond = /RWY COND\s*:?\s*([^\n]+(?:\n[^\n]+){0,2})/.exec(text);
+    if (cond && /(SNOW|ICE|SLUSH|WET|FROST|CONTAMIN|STANDING WATER|RWYCC\s*[0-5])/.test(cond[1])) {
+      found = true;
+      lines.push('RWY COND: ' + cond[1].replace(/\s+/g, ' ').trim());
+      if (/ICE|SLUSH/.test(cond[1])) severe = severe || /RWYCC\s*[0-2]\//.test(cond[1]);
+    }
+    // METAR runway state: R<rw>/<deposit><extent><depth><braking>, e.g. R14/290195
+    for (const m of text.matchAll(/\bR(\d{2}[LCR]?)\/([0-9\/]{6})\b/g)) {
+      const [, rwy, g] = m;
+      if (g === '//////') continue;
+      const br = g.slice(4); // braking: 91 poor, 92 medium-poor, 93 medium, 94 medium-good, 95 good, 99 unreliable, else coefficient
+      const braking = { 91: 'poor', 92: 'medium-poor', 93: 'medium', 94: 'medium-good', 95: 'good', 99: 'unreliable' }[br];
+      found = true;
+      if (br === '91' || br === '92') severe = true;
+      lines.push(`RWY ${rwy} state ${g}${braking ? ` · braking ${braking}` : ''}`);
+    }
+    const ba = /BRAKING ACTION\s+(POOR|MEDIUM-POOR|MEDIUM|GOOD)/.exec(text);
+    if (ba) { found = true; if (ba[1] !== 'GOOD') severe = severe || ba[1] === 'POOR'; lines.push(`Braking action ${ba[1].toLowerCase()}`); }
+  }
+  return found ? { lines: [...new Set(lines)], severe } : null;
+}
+function snowtamBlock(icao, e) {
+  const texts = [];
+  for (const a of e?.latest || []) texts.push(a.text);
+  const copy = guru?.airports?.[icao]?.atis;
+  if (!texts.length && copy?.length) for (const a of copy.slice(0, 2)) texts.push(a.text);
+  const mn = metno && !metno.error ? metno.airports[icao] : null;
+  const og = !mn && token && wx && !wx.error ? wx.airports?.[icao] : null;
+  const metar = (mn || og)?.metar?.[0]?.text;
+  if (metar) texts.push(metar);
+  const info = snowtamInfo(texts);
+  if (!info) return [];
+  return [h('div', { class: 'snowtam' + (info.severe ? ' severe' : '') },
+    h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' }),
+    ...info.lines.map((l) => h('span', {}, ...highlight(l))))];
 }
 
 function renderHistWx() {
@@ -991,7 +1054,8 @@ function card(icao, e, open) {
   const fallback = e && (e.status === 'none' || e.status === 'error');
   if (fallback || replace) body.push(...guruBlock(icao, open));
   if (!replace) for (const a of e?.latest || []) body.push(atisBlock(a, open));
-  body.push(...wxBlock(icao, true)); // Sean 2026-12-28 18:50 「首頁也要直接顯示metar/taf, 不要折疊」
+  body.push(...wxBlock(icao, true)); // Sean 2026-12-28 18:50
+  body.push(...snowtamBlock(icao, e)); // Sean 2027-01-01: list SNOWTAM/runway condition when reported 「首頁也要直接顯示metar/taf, 不要折疊」
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
       h('span', { class: 'icao', text: icao }),
