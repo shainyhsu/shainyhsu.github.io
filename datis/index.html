@@ -220,10 +220,10 @@ dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: .88rem; color
       <input id="hSearch" type="search" placeholder="Search the text, e.g. CLSD, WS, LDA" autocomplete="off" spellcheck="false" aria-label="Search the text">
       <p id="histStatus" class="status" aria-live="polite"></p>
     </div>
+    <div id="hWx" class="hwx" aria-label="METAR and TAF"></div>
     <div id="usage" class="usage"></div>
     <ol id="hList" class="hlist"></ol>
     <button type="button" id="hMore" class="btn" hidden>Show more</button>
-    <div id="hWx" class="hwx" aria-label="METAR and TAF"></div>
   </section>
 </main>
 
@@ -314,7 +314,7 @@ let token = loadToken();
 let guru = null; // guru.json { checked, airports: { ICAO: { checked, atis } | { checked, error } } }, or { error }
 let metno = null; // MET Norway { checked, asked: Set, airports: { ICAO: { metar: [{ text }], taf: [{ text }] } }, error }
 let runwayData = null; // runway.json { checked, src, airports: { ICAO: { from, last, events: [{t,kind,rwy,cat}] } } }
-let snowtamData = null; // snowtam.json { checked, src:'windy-browser', airports: { ICAO: {issued,validFrom,validTo,serial,raw,runways:[{rwy,rcc,coverage,depth,contaminant}]} } }
+let snowtamData = null; // snowtam.json { checked, src:'windy-browser', airports: { ICAO: [{issued,validFrom,validTo,serial,raw,runways:[...]}, previous] } (old single-object form also read) }
 let airnavData = null; // airnav.json { checked, src, airports: { ICAO: [{ t, land: {rwy:pct}, dep: {rwy:pct} }] } }
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
@@ -826,27 +826,36 @@ function snowtamShown(entry, now = Date.now()) {
   const issued = Date.parse(entry?.issued || '');
   return Number.isFinite(issued) && issued <= now + 5 * 60 * 1000;
 }
+// Sean 2027-01-02: keep the latest two SNOWTAMs per airport (latest +
+// previous); snowtam.json stores [latest, previous], the old single-object
+// form is still read as [latest]
+function snowtamEntries(v) {
+  const list = Array.isArray(v) ? v : v ? [v] : [];
+  return list.filter((e) => snowtamShown(e))
+    .sort((a, b) => Date.parse(b.issued) - Date.parse(a.issued)).slice(0, 2);
+}
+function snowtamEntryBlock(entry, previous) {
+  const expired = !snowtamValid(entry);
+  const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
+  const severe = !expired && !previous && rccNums.some((c) => c <= 2);
+  const until = Number.isFinite(Date.parse(entry.validTo || ''))
+    ? `${String(entry.validTo).slice(0, 10)} ${String(entry.validTo).slice(11, 16)}Z`
+    : `${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(0, 10)} ${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(11, 16)}Z`;
+  const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
+    (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '') +
+    (expired ? ` · expired 已過期 (valid to ${until})` : ` · valid to ${until}`)];
+  for (const r of entry.runways || [])
+    lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
+      (r.coverage ? ` · coverage ${r.coverage}%` : '') +
+      (r.depth ? ` · depth ${r.depth}` : '') +
+      (r.contaminant ? ` · ${r.contaminant}` : ''));
+  return h('div', { class: 'snowtam' + (severe ? ' severe' : '') + (expired || previous ? ' expired' : '') },
+    h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (previous ? ' (previous 上一筆)' : '') + (expired ? ' (expired 已過期)' : '') }),
+    ...lines.map((l) => h('span', {}, ...highlight(l))));
+}
 function snowtamBlock(icao, e) {
-  const entry = snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null;
-  if (snowtamShown(entry)) {
-    const expired = !snowtamValid(entry);
-    const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
-    const severe = !expired && rccNums.some((c) => c <= 2);
-    const until = Number.isFinite(Date.parse(entry.validTo || ''))
-      ? `${String(entry.validTo).slice(0, 10)} ${String(entry.validTo).slice(11, 16)}Z`
-      : `${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(0, 10)} ${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(11, 16)}Z`;
-    const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
-      (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '') +
-      (expired ? ` · expired 已過期 (valid to ${until})` : ` · valid to ${until}`)];
-    for (const r of entry.runways || [])
-      lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
-        (r.coverage ? ` · coverage ${r.coverage}%` : '') +
-        (r.depth ? ` · depth ${r.depth}` : '') +
-        (r.contaminant ? ` · ${r.contaminant}` : ''));
-    return [h('div', { class: 'snowtam' + (severe ? ' severe' : '') + (expired ? ' expired' : '') },
-      h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (expired ? ' (expired 已過期)' : '') }),
-      ...lines.map((l) => h('span', {}, ...highlight(l))))];
-  }
+  const entries = snowtamEntries(snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null);
+  if (entries.length) return entries.map((entry, i) => snowtamEntryBlock(entry, i > 0));
   const texts = [];
   for (const a of e?.latest || []) texts.push(a.text);
   const copy = guru?.airports?.[icao]?.atis;
@@ -1842,7 +1851,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamValid, snowtamShown, scheduleHistory, histKey });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamValid, snowtamShown, snowtamEntries, scheduleHistory, histKey });
 
 importFavFromHash();
 hydrateCache();
