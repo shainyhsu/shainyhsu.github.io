@@ -117,6 +117,7 @@ details > summary::-webkit-details-marker { display: none; }
 .snowtam.severe { border-left-color: var(--kw-precip-ink); border-right-color: var(--kw-precip-ink); }
 .snowtam .snowtam-title { font-weight: 700; color: var(--kw-rwy-ink); }
 .snowtam.severe .snowtam-title { color: var(--kw-precip-ink); }
+.snowtam.expired { opacity: .55; }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -451,12 +452,12 @@ async function loadAirnav() {
   }
 }
 
-// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」; 2027-01-02 改有效期內):
-// a scheduled agent browser-reads Windy's airport NOTAM tab hourly for the sampled
-// airports and writes snowtam.json on the data branch (collector/snowtam-merge.py);
-// only SNOWTAMs still within their validity period are kept/shown (validTo in the
-// future, else issued + 8h), ATIS/METAR extraction below stays as fallback when no
-// valid entry exists
+// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」; 2027-01-02「我要留上一個
+// snowtam 紀錄」): a scheduled agent browser-reads Windy's airport NOTAM tab hourly
+// for the sampled airports and writes snowtam.json on the data branch
+// (collector/snowtam-merge.py / Worker /ingest); the last record per airport is
+// kept and shown even after expiry, labelled expired and faded; ATIS/METAR
+// extraction below stays as fallback when no record exists
 async function loadSnowtam() {
   if (!token) { snowtamData = null; return; }
   try {
@@ -812,27 +813,38 @@ function snowtamInfo(texts) {
   }
   return found ? { lines: [...new Set(lines)], severe } : null;
 }
-const SNOWTAM_FALLBACK_MS = 8 * 3600 * 1000; // Sean 2027-01-02: validity decides, not issue age; no usable validTo -> issued + 8h
+const SNOWTAM_FALLBACK_MS = 8 * 3600 * 1000; // no usable validTo -> issued + 8h
 function snowtamValid(entry, now = Date.now()) {
   const issued = Date.parse(entry?.issued || '');
   if (!Number.isFinite(issued) || issued > now + 5 * 60 * 1000) return false; // 5 min clock-skew allowance
   const validTo = Date.parse(entry?.validTo || '');
   return (Number.isFinite(validTo) ? validTo : issued + SNOWTAM_FALLBACK_MS) > now;
 }
+// Sean 2027-01-02「我要留上一個snowtam 紀錄」: the last record stays shown after
+// expiry, labelled expired and faded; only an unusable/future issued hides it
+function snowtamShown(entry, now = Date.now()) {
+  const issued = Date.parse(entry?.issued || '');
+  return Number.isFinite(issued) && issued <= now + 5 * 60 * 1000;
+}
 function snowtamBlock(icao, e) {
   const entry = snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null;
-  if (snowtamValid(entry)) {
+  if (snowtamShown(entry)) {
+    const expired = !snowtamValid(entry);
     const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
-    const severe = rccNums.some((c) => c <= 2);
+    const severe = !expired && rccNums.some((c) => c <= 2);
+    const until = Number.isFinite(Date.parse(entry.validTo || ''))
+      ? `${String(entry.validTo).slice(0, 10)} ${String(entry.validTo).slice(11, 16)}Z`
+      : `${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(0, 10)} ${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(11, 16)}Z`;
     const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
-      (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '')];
+      (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '') +
+      (expired ? ` · expired 已過期 (valid to ${until})` : ` · valid to ${until}`)];
     for (const r of entry.runways || [])
       lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
         (r.coverage ? ` · coverage ${r.coverage}%` : '') +
         (r.depth ? ` · depth ${r.depth}` : '') +
         (r.contaminant ? ` · ${r.contaminant}` : ''));
-    return [h('div', { class: 'snowtam' + (severe ? ' severe' : '') },
-      h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' }),
+    return [h('div', { class: 'snowtam' + (severe ? ' severe' : '') + (expired ? ' expired' : '') },
+      h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (expired ? ' (expired 已過期)' : '') }),
       ...lines.map((l) => h('span', {}, ...highlight(l))))];
   }
   const texts = [];
@@ -1830,7 +1842,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('hashchange', () => { if (importFavFromHash()) { board.clear(); loadBoard(); } });
 
 // read-only hooks for tests
-globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamValid, scheduleHistory, histKey });
+globalThis.datisLib = Object.freeze({ setCurrentAirport, getCurrentAirport: () => currentAirport, show, toAtis, groupAtis, parseRunways, parseApproach, parseDeparture, expandRunways, cleanText, rangeOf, fileSpan, mergeLive, inHours, issuedAt, freshness, saveCache, hydrateCache, board, airnavShares, lowCoverage, airnavLatest, boardList, queried, runwayChain, snowtamValid, snowtamShown, scheduleHistory, histKey });
 
 importFavFromHash();
 hydrateCache();
