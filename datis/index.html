@@ -319,7 +319,7 @@ let airnavData = null; // airnav.json { checked, src, airports: { ICAO: [{ t, la
 let wx = null; // wx.json { checked, src, airports: { ICAO: { metar: [{ t, text }], taf: [{ t, text }] } } }, or { error }
 const board = new Map(); // ICAO -> { status: loading|ok|none|error, latest: [Atis], error }
 
-// ---- offline (Sean 2026-12-30 「斷網時要可離線瀏覽紀錄」) ----
+// ---- offline (Sean 2026-12-30: records must be browsable offline) ----
 // The service worker caches the page itself; the last data read is kept in
 // localStorage and shown, marked Offline, when a fetch fails. Weather data
 // only, never credentials. In a share link (token placeholder 'share') only
@@ -411,7 +411,7 @@ async function loadGuru() {
   }
 }
 
-// ---- METAR/TAF (Sean 2026-12-26 11:36 「在查詢的時候各抓兩個最新的taf和metar」) ----
+// ---- METAR/TAF (Sean 2026-12-26 11:36: fetch the two latest TAFs and METARs at query time) ----
 // Browsers cannot read OGIMET or aviationweather.gov (no CORS header), so the collector copies the two newest METAR/SPECI
 // and TAF of each README airport from OGIMET every run (wx.json)
 async function loadWx() {
@@ -437,7 +437,7 @@ async function loadRunway() {
   }
 }
 
-// AirNav actual use (Sean 2026-12-31 「Airnav 資料要常駐統計」): a scheduled agent
+// AirNav actual use (Sean 2026-12-31: AirNav data as resident statistics): a scheduled agent
 // browser-reads each sampled airport's AirNav page every hour (Runways in Use
 // Landing/Takeoff %, previous 3 hours) and appends to airnav.json on the data
 // branch; the page only reads it, next to the ADS-B sample, never mixed with it
@@ -452,8 +452,8 @@ async function loadAirnav() {
   }
 }
 
-// SNOWTAM (Sean 2027-01-01 「排程瀏覽器讀 SNOWTAM 寫入」; 2027-01-02「我要留上一個
-// snowtam 紀錄」): a scheduled agent browser-reads Windy's airport NOTAM tab hourly
+// SNOWTAM (Sean 2027-01-01: scheduled browser reads write SNOWTAM;
+// 2027-01-02: keep the previous SNOWTAM record): a scheduled agent browser-reads Windy's airport NOTAM tab hourly
 // for the sampled airports and writes snowtam.json on the data branch
 // (collector/snowtam-merge.py / Worker /ingest); the last record per airport is
 // kept and shown even after expiry, labelled expired and faded; ATIS/METAR
@@ -492,7 +492,7 @@ async function registerWatch(icao) {
   if (hMeta?.icao === icao) renderHistory();
 }
 
-// MET Norway tafmetar (Sean 2026-12-28 22:53 「要」: METAR/TAF without the token): api.met.no sends CORS headers and needs
+// MET Norway tafmetar (Sean 2026-12-28 22:53: yes, METAR/TAF without the token): api.met.no sends CORS headers and needs
 // no key, so the page reads it directly, every airport in one call; OGIMET's collector copy (token) is the fallback
 const MET_NO = 'https://api.met.no/weatherapi/tafmetar/1.0';
 const tafLines = (t) => t.replace(/\s+(?=(?:BECMG|TEMPO|FM\d{6}|PROB\d{2})\b)/g, '\n');
@@ -530,7 +530,7 @@ async function loadMetNo(icaos) {
   if (!metno || metno === m) metno = m; // a full refresh may have replaced it meanwhile
 }
 
-// Sean 12:35 「各機場的METAR / TAF 要跟在各機場datis後面」: the block goes in each card after its D-ATIS, and after the
+// Sean 12:35 (each airport's METAR/TAF follows its D-ATIS): the block goes in each card after its D-ATIS, and after the
 // list in History; nothing without the token or while wx.json is unread (the live status line says why)
 // keyword chips, token by token so ICAO codes and ordinary words are never painted;
 // text stays textContent nodes, nothing from a report can inject markup
@@ -545,9 +545,9 @@ const KW_RULES = [
   ['precip', /^(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
   ['vis', /^(BKN|OVC|VV)00[0-4]$/],
   ['precip', /^[+-]?(VC)?(SH|TS)$|^[+-]?(VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP)+$/],
-  // pressure falling rapidly (Sean 2027-01-01 "P/FR= 要標紅色，氣壓急劇下降"):
+  // pressure falling rapidly (Sean 2027-01-01: mark P/FR= red, pressure falling rapidly):
   // JP ATIS remark "RMK P/FR=" (RJTT/RJAA/RJCC history), US METAR remark PRESFR;
-  // red = precip family. Rising rapidly is teal clearance colour (Sean: 氣壓急劇上升標放行色)
+  // red = precip family. Rising rapidly is teal clearance colour (Sean: mark rapidly rising pressure in clearance colour)
   ['precip', /^(P\/FR=?|PRESFR)$/],
   ['clear', /^(P\/RR=?|PRESRR)$/],
 ];
@@ -771,7 +771,7 @@ function wxBlock(icao, open) {
       : `OGIMET, read at ${zTime(wx.checked)}` }))];
 }
 
-// ---- SNOWTAM / runway condition (Sean 2027-01-01 「機場若有報snowtam, 也列出來」) ----
+// ---- SNOWTAM / runway condition (Sean 2027-01-01: list SNOWTAM when an airport reports it) ----
 // No free no-key SNOWTAM feed exists (ibonav AIS PIB API 401 without role, FAA NOTAM
 // API needs a key, EAD is membership; AOAWS stays RCSS/RCMQ-only by credential policy),
 // so extract what the airport already reports in the ATIS/METAR on the card: SNOWTAM
@@ -820,7 +820,7 @@ function snowtamValid(entry, now = Date.now()) {
   const validTo = Date.parse(entry?.validTo || '');
   return (Number.isFinite(validTo) ? validTo : issued + SNOWTAM_FALLBACK_MS) > now;
 }
-// Sean 2027-01-02「我要留上一個snowtam 紀錄」: the last record stays shown after
+// Sean 2027-01-02 (keep the previous SNOWTAM record): the last record stays shown after
 // expiry, labelled expired and faded; only an unusable/future issued hides it
 function snowtamShown(entry, now = Date.now()) {
   const issued = Date.parse(entry?.issued || '');
@@ -843,14 +843,14 @@ function snowtamEntryBlock(entry, previous) {
     : `${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(0, 10)} ${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(11, 16)}Z`;
   const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
     (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '') +
-    (expired ? ` · expired 已過期 (valid to ${until})` : ` · valid to ${until}`)];
+    (expired ? ` · expired (valid to ${until})` : ` · valid to ${until}`)];
   for (const r of entry.runways || [])
     lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
       (r.coverage ? ` · coverage ${r.coverage}%` : '') +
       (r.depth ? ` · depth ${r.depth}` : '') +
       (r.contaminant ? ` · ${r.contaminant}` : ''));
   return h('div', { class: 'snowtam' + (severe ? ' severe' : '') + (expired || previous ? ' expired' : '') },
-    h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (previous ? ' (previous 上一筆)' : '') + (expired ? ' (expired 已過期)' : '') }),
+    h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (previous ? ' (previous)' : '') + (expired ? ' (expired)' : '') }),
     ...lines.map((l) => h('span', {}, ...highlight(l))));
 }
 function snowtamBlock(icao, e) {
@@ -1122,7 +1122,7 @@ function card(icao, e, open) {
   if (!e || e.status === 'loading') body.push(h('p', { class: 'muted', text: 'Loading…' }));
   else if (e.status === 'error') body.push(h('p', { class: 'warn', text: e.error }));
   else if (e.status === 'none') body.push(h('p', { class: 'muted', text: 'No D-ATIS for this airport on airframes.io in 7 days (it may have none, or nobody requested it).' }));
-  // Sean 2026-12-28 18:36 「舊的時候應該要直接以AOAWS取代其他來源」: when airframes.io only has a stale/old D-ATIS and the
+  // Sean 2026-12-28 18:36 (when stale, AOAWS should directly replace other sources): when airframes.io only has a stale/old D-ATIS and the
   // collector's copy is newer, the copy replaces the airframes.io blocks
   const copy = token ? guru?.airports?.[icao]?.atis : null;
   const newest = (l) => (l || []).reduce((m, a) => ((a.rx || a.first) > m ? (a.rx || a.first) : m), '');
@@ -1131,7 +1131,7 @@ function card(icao, e, open) {
   if (fallback || replace) body.push(...guruBlock(icao, open));
   if (!replace) for (const a of e?.latest || []) body.push(atisBlock(a, open));
   body.push(...wxBlock(icao, true)); // Sean 2026-12-28 18:50
-  body.push(...snowtamBlock(icao, e)); // Sean 2027-01-01: list SNOWTAM/runway condition when reported 「首頁也要直接顯示metar/taf, 不要折疊」
+  body.push(...snowtamBlock(icao, e)); // Sean 2027-01-01: list SNOWTAM/runway condition when reported; home page also shows METAR/TAF directly, not folded
   return h('article', { class: 'card', 'data-icao': icao },
     h('div', { class: 'card-head' },
       h('span', { class: 'icao', text: icao }),
@@ -1276,7 +1276,7 @@ function openHistory(icao) {
 
 // airframes.io since `since` (ISO): page back (100 per page, keyset by id) to `since` or the page cap; cutoff = oldest reached if capped.
 // airframes.io compares `since` with createdAt (its own receive time, inclusive), so a stored message can come back:
-// with `after` (the newest stored reception), only messages received after it count (Sean 2026-12-26 「修」)
+// with `after` (the newest stored reception), only messages received after it count (Sean 2026-12-26 fix)
 async function afHistory(icao, since, after = '') {
   const list = [];
   let before = null;
@@ -1413,7 +1413,7 @@ async function loadHistory() {
 }
 
 // time share per key: one timeline, each record from its rx to the next one, capped at CAP_MS. It holds the ARR (or DEP) records,
-// the combined ATIS records and (Sean 2026-12-24 05:59 「有寫明就要收」) records of the other type that state the key. Sean 07:07:
+// the combined ATIS records and (Sean 2026-12-24 05:59: collect it when stated) records of the other type that state the key. Sean 07:07:
 // when both sides state it, compare issue times; one of the other type issued within SAME_MS of one of this type that states it
 // is the same information and does not count again (ZBAA sends ARR and DEP of one hour together; RJOA's DEP F alone fills 03:24Z)
 const SAME_MS = 30 * 60e3;
@@ -1637,7 +1637,7 @@ function airnavShares(samples, kind, r, w) {
   return { n, from, to, rows: [...sums].map(([k, v]) => ({ k, pct: denom ? v / denom : 0 })).sort((x, y) => y.pct - x.pct) };
 }
 
-// Sean 2027-01-01 「直接監看 airnav」: low ADS-B coverage airports (ZBAA/ZBAD,
+// Sean 2027-01-01 (monitor AirNav directly): low ADS-B coverage airports (ZBAA/ZBAD,
 // China low-altitude floor ~7,400 ft in community feeds) promote AirNav
 // Runways in Use to the primary display. Low = fewer than 10 ADS-B events
 // (arr+dep) in the last 30 h. Pure, for tests.
