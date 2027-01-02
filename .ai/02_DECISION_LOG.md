@@ -159,3 +159,5 @@
 - （新增規則：任何 AI 寫出會報錯或邏輯崩壞的寫法，立刻以一行記在此處。）
 - [Dead End｜多日總覽山影用 z13 DEM] 2027-01-01 V156：OsmHackTW terrain-rgb 在 z13（約 17 m 像素）由 20 m DTM 重採樣，重複行列，山影出現水平與垂直亮條紋；改用 z≤12、以一個 DEM 像素為基線算坡度就消失。〔已實測：出圖比對〕
 - [Dead End｜本機測魯地圖用 python http.server] 2027-01-02 V161：SimpleHTTPRequestHandler 不支援 Range，pmtiles 讀不到，魯地圖不出現、誤以為路線不在範圍；測試要用支援 Range 的伺服器（work151/rng.py）。〔已實測〕
+- 2027-01-02 踩坑：合併腳本只等 check 「completed」就合併，沒看 conclusion，#112 在 smoke test 失敗時被合併。合併前必須確認每個 check 的 conclusion 都是 success。
+- 2027-01-02 踩坑：範例路線是一日行程，開頁就會跑一日行程專用的程式；會下載大檔（魯地圖 pmtiles）的東西要等使用者看到才載入，否則 smoke test 關頁時會報 not loaded。
