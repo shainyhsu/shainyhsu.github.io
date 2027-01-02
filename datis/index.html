@@ -118,6 +118,7 @@ details > summary::-webkit-details-marker { display: none; }
 .snowtam .snowtam-title { font-weight: 700; color: var(--kw-rwy-ink); }
 .snowtam.severe .snowtam-title { color: var(--kw-precip-ink); }
 .snowtam.expired { opacity: .55; }
+.snowtam .nr { color: var(--text-2); opacity: .7; font-weight: 600; }
 .atis .flag.part { background: var(--old-bg); color: var(--old-ink); }
 .card > .actions .btn { min-height: 34px; padding: 0 12px; font-size: .88rem; }
 footer a { color: var(--accent); }
@@ -632,6 +633,12 @@ const KW_PHRASES = [
   ['rwy', /^BRAKING ACTION (POOR|MEDIUM-POOR|MEDIUM POOR|GOOD-POOR)$/],
   ['rwy', /^BA (POOR|MEDIUM-POOR)$/],
   ['rwy', /^(STANDING WATER|WATER PATCHES)$/],
+  // SNOWTAM contaminant phrases (Sean 2027-01-02: highlight incomplete -- only
+  // the bare word SNOW was marked, DRY/WET/COMPACTED SNOW and ICE were not)
+  ['rwy', /^(DRY|WET|COMPACTED) SNOW( ON TOP OF (COMPACTED SNOW|ICE))?$/],
+  ['rwy', /^SNOW ON TOP OF (COMPACTED SNOW|ICE)$/],
+  ['rwy', /^WATER ON TOP OF COMPACTED SNOW$/],
+  ['precip', /^(WET ICE|SLIPPERY WET)$/],
   ['wind', /^WIND SHEAR$/],
   ['ops', /^(RUNWAY )?(GUARD )?LIGHTS (OUT|OUT OF SERVICE|UNSERVICEABLE)$/],
   ['precip', /^((LIGHT|MODERATE|HEAVY) )?(RAIN|DRIZZLE|SHOWERS?|THUNDERSTORMS?)$/],
@@ -696,7 +703,7 @@ function spelledMatch(cores) {
   if ((a === 'SURFACE' || a === 'CONDITION' || a === 'CODE') && codeAt >= 0 && codeAt <= 2) {
     const ds = cores.slice(codeAt + 1, codeAt + 4).map(spellDigit);
     if (ds.length === 3 && ds.every((d) => d !== undefined))
-      return { cls: ds.some((d) => d < 5) ? 'rwy' : '', n: codeAt + 4 };
+      return { cls: ds.some((d) => d <= 2) ? 'precip' : ds.some((d) => d < 5) ? 'rwy' : 'clear', n: codeAt + 4 };
   }
   if (/^GUST(ING|S)?$/.test(a)) {
     const num = spellNumber(cores, 1);
@@ -708,7 +715,9 @@ function spelledMatch(cores) {
 function kwClass(core) {
   const rvr = /^R\d{2}[LCR]?\/P?(\d{3,4})(?:VP?\d{3,4})?(FT)?$/.exec(core);
   if (rvr) return Number(rvr[1]) < (rvr[2] ? 1800 : 550) ? 'vis' : '';
-  if (/^\d\/\d\/\d$/.test(core)) return core.split('/').some((d) => Number(d) < 5) ? 'rwy' : '';
+  if (/^\d\/\d\/\d$/.test(core)) { const ds = core.split('/').map(Number); return ds.some((d) => d <= 2) ? 'precip' : ds.some((d) => d < 5) ? 'rwy' : 'clear'; }
+  // slash-joined contaminant thirds in one token (WET/WET/ICE, SNOW/DRY)
+  if (core.includes('/')) { const segs = core.split('/'); if (segs.length > 1 && segs.every((x) => /^(DRY|WET|SNOW|ICE|SLUSH|FROST|COMPACTED|STANDING|WATER|SLIPPERY|DAMP|CONTAMINATED)$/.test(x))) return segs.includes('ICE') ? 'precip' : 'rwy'; }
   for (const [cls, re] of KW_RULES) if (re.test(core)) return cls;
   return '';
 }
@@ -740,7 +749,7 @@ function highlight(text, on = true) {
     for (let n = Math.min(cores.length, 10); n >= 2 && !cls; n--) {
       const joined = cores.slice(0, n).join(' ');
       if ((cores[0] === 'RCC' || cores[0] === 'RCR') && n === 2 && /^\d\/\d\/\d$/.test(cores[1])) {
-        cls = cores[1].split('/').some((d) => Number(d) < 5) ? 'rwy' : ''; span = idx[1] - i + 1; break;
+        const ds = cores[1].split('/').map(Number); cls = ds.some((d) => d <= 2) ? 'precip' : ds.some((d) => d < 5) ? 'rwy' : 'clear'; span = idx[1] - i + 1; break;
       }
       for (const [pc, re] of KW_PHRASES) if (re.test(joined)) { cls = pc; span = idx[n - 1] - i + 1; break; }
     }
@@ -834,6 +843,44 @@ function snowtamEntries(v) {
   return list.filter((e) => snowtamShown(e))
     .sort((a, b) => Date.parse(b.issued) - Date.parse(a.issued)).slice(0, 2);
 }
+
+// Structured SNOWTAM runway line (Sean 2027-01-02: highlighting incomplete).
+// Generic token highlighting cannot see slash-joined thirds, so render the
+// fields directly: RWY teal, RCC whole group by worst third (<=2 red,
+// <5 orange, all >=5 teal), coverage/depth numeric thirds orange with NR
+// muted, each contaminant third a whole-phrase chip (DRY teal, ICE/WET ICE/
+// SLIPPERY WET red, everything else orange).
+const snowChip = (cls, text) => h('span', { class: `kw kw-${cls}` }, ...numNodes(text));
+function snowSegNodes(label, value, unit = '') {
+  const parts = String(value).split('/');
+  const out = [`${label} `];
+  parts.forEach((part, i) => {
+    if (i) out.push('/');
+    const t = part.trim();
+    out.push(/^NR$/i.test(t) ? h('span', { class: 'nr', text: t })
+      : snowChip('rwy', t + (unit && i === parts.length - 1 ? unit : '')));
+  });
+  return out;
+}
+function snowtamRunwayNodes(r) {
+  const out = [snowChip('clear', `RWY ${r.rwy}`)];
+  if (r.rcc) {
+    const ds = String(r.rcc).split('/').map(Number).filter(Number.isFinite);
+    const cls = ds.some((d) => d <= 2) ? 'precip' : ds.some((d) => d < 5) ? 'rwy' : 'clear';
+    out.push(' · ', snowChip(cls, `RCC ${r.rcc}`));
+  }
+  if (r.coverage) out.push(' · ', ...snowSegNodes('coverage', r.coverage, '%'));
+  if (r.depth) out.push(' · ', ...snowSegNodes('depth', r.depth));
+  if (r.contaminant) {
+    out.push(' · ');
+    String(r.contaminant).split('/').forEach((seg, i) => {
+      if (i) out.push('/');
+      const t = seg.trim().toUpperCase();
+      out.push(snowChip(t === 'DRY' ? 'clear' : /^(WET )?ICE$|^SLIPPERY WET$/.test(t) ? 'precip' : 'rwy', seg.trim()));
+    });
+  }
+  return out;
+}
 function snowtamEntryBlock(entry, previous) {
   const expired = !snowtamValid(entry);
   const rccNums = (entry.runways || []).flatMap((r) => String(r.rcc || '').split('/').map(Number)).filter(Number.isFinite);
@@ -841,17 +888,13 @@ function snowtamEntryBlock(entry, previous) {
   const until = Number.isFinite(Date.parse(entry.validTo || ''))
     ? `${String(entry.validTo).slice(0, 10)} ${String(entry.validTo).slice(11, 16)}Z`
     : `${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(0, 10)} ${new Date(Date.parse(entry.issued) + SNOWTAM_FALLBACK_MS).toISOString().slice(11, 16)}Z`;
-  const lines = [`SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
+  const head = `SNOWTAM${entry.serial ? ' ' + entry.serial : ''} · issued ${String(entry.issued).slice(0, 10)} ${String(entry.issued).slice(11, 16)}Z (${ago(entry.issued)})` +
     (entry.validFrom && entry.validTo ? ` · valid ${String(entry.validFrom).slice(11, 16)}–${String(entry.validTo).slice(11, 16)}Z` : '') +
-    (expired ? ` · expired (valid to ${until})` : ` · valid to ${until}`)];
-  for (const r of entry.runways || [])
-    lines.push(`RWY ${r.rwy} · RCC ${r.rcc}` +
-      (r.coverage ? ` · coverage ${r.coverage}%` : '') +
-      (r.depth ? ` · depth ${r.depth}` : '') +
-      (r.contaminant ? ` · ${r.contaminant}` : ''));
+    (expired ? ` · expired (valid to ${until})` : ` · valid to ${until}`);
   return h('div', { class: 'snowtam' + (severe ? ' severe' : '') + (expired || previous ? ' expired' : '') },
     h('span', { class: 'snowtam-title', text: 'SNOWTAM / runway condition' + (previous ? ' (previous)' : '') + (expired ? ' (expired)' : '') }),
-    ...lines.map((l) => h('span', {}, ...highlight(l))));
+    h('span', {}, ...highlight(head)),
+    ...(entry.runways || []).map((r) => h('span', {}, ...snowtamRunwayNodes(r))));
 }
 function snowtamBlock(icao, e) {
   const entries = snowtamEntries(snowtamData && !snowtamData.error ? snowtamData.airports?.[icao] : null);
